@@ -1099,28 +1099,98 @@ function viewRombel() {
 }
 
 /* ---------- Jadwal Pelajaran ---------- */
-let jadwalSel = { rombelId: "" };
+/* Default: "all" = semua kelas per hari (matriks jam × rombel).
+   Memilih satu rombel menampilkan grid seminggu penuh seperti sebelumnya.
+   Keduanya membaca state.schedule yang sama agar selalu konsisten. */
+let jadwalSel = { rombelId: "all", day: null };
+function jadwalDefaultDay() { const di = todayDayIndex(); return di >= 0 ? di : 0; }
+function jadwalEntry(rombelId, day, slot) {
+  return (state.schedule[rombelId] || []).find((e) => e.day === day && e.slot === slot) || null;
+}
+function jadwalEntryTitle(e) {
+  if (!e) return "—";
+  const m = e.mapelId ? subjectById(e.mapelId) : null;
+  if (m) return m.name;
+  return isBimbel()
+    ? (e.label === "Upacara Bendera" ? "Pembukaan & Motivasi" : "Tryout / Pengayaan")
+    : e.label;
+}
+function jadwalEntryTeacher(e) {
+  const m = e && e.mapelId ? subjectById(e.mapelId) : null;
+  return m ? (teacherById(m.teacherId)?.name || "-") : "";
+}
 function viewJadwal() {
-  if (!jadwalSel.rombelId || !rombelById(jadwalSel.rombelId)) jadwalSel.rombelId = state.rombels[0]?.id || "";
-  const entries = state.schedule[jadwalSel.rombelId] || [];
+  if (jadwalSel.rombelId !== "all" && !rombelById(jadwalSel.rombelId)) jadwalSel.rombelId = "all";
+  if (!Number.isInteger(jadwalSel.day) || jadwalSel.day < 0 || jadwalSel.day > 4) {
+    jadwalSel.day = jadwalDefaultDay();
+  }
   const di = todayDayIndex();
-  return `
+  const allClasses = jadwalSel.rombelId === "all";
+  const allLabel = isBimbel() ? "Semua Kelas Program" : "Semua Kelas";
+  const helper = allClasses
+    ? (isBimbel()
+        ? "Semua kelas program per hari — pilih kelas program untuk jadwal seminggu penuh"
+        : "Semua kelas per hari — pilih kelas untuk jadwal seminggu penuh")
+    : "Jadwal seminggu penuh · Senin–Jumat · jam ke-1 s.d. ke-8";
+  const toolbar = `
   <div class="toolbar">
     <label for="jadwalRombel" style="font-weight:600;color:var(--navy)">${classLabel()}</label>
     <select class="input" id="jadwalRombel">
+      <option value="all" ${allClasses ? "selected" : ""}>${allLabel}</option>
       ${state.rombels.map((r) => `<option value="${r.id}" ${jadwalSel.rombelId === r.id ? "selected" : ""}>${esc(className(r))} — ${mentorLabel()}: ${esc(teacherById(r.waliId)?.name || "-")}</option>`).join("")}
     </select>
-    <span style="color:var(--muted);font-size:13px">Senin–Jumat · jam ke-1 s.d. ke-8</span>
+    <span style="color:var(--muted);font-size:13px">${helper}</span>
+  </div>`;
+  if (allClasses) {
+    const day = jadwalSel.day;
+    const tingkat = ["X", "XI", "XII"];
+    return toolbar + `
+  <div class="tabs" role="tablist" aria-label="Hari jadwal ${isBimbel() ? "semua kelas program" : "semua kelas"}">
+    ${DAYS.map((dayName, d) => `<button type="button" role="tab" data-jadwal-day="${d}"
+      aria-selected="${d === day}" class="${d === day ? "active" : ""}">${dayName}${d === di ? ' <span class="pill pill-blue">Hari ini</span>' : ""}</button>`).join("")}
   </div>
+  <div class="table-wrap jadwal-matrix-wrap${day === di ? " today" : ""}">
+    <table class="jadwal-matrix" aria-label="Jadwal ${DAYS[day]} ${isBimbel() ? "semua kelas program" : "semua kelas"}">
+      <thead>
+        ${isBimbel() ? "" : `<tr class="jadwal-group-row"><th class="jadwal-jam" scope="col"></th>${tingkat.map((tk) => `<th colspan="2" scope="colgroup">Tingkat ${tk}</th>`).join("")}</tr>`}
+        <tr>
+          <th class="jadwal-jam" scope="col">Jam</th>
+          ${state.rombels.map((r) => `<th class="jadwal-class-head" scope="col">
+            <div class="name"><span class="class-dot" style="background:${r.color};display:inline-block;margin-right:6px"></span>${esc(className(r))}</div>
+            <div class="meta">${mentorLabel()}: ${esc(teacherById(r.waliId)?.name || "-")}</div>
+          </th>`).join("")}
+        </tr>
+      </thead>
+      <tbody>
+      ${SLOTS.map((slotTime, slot) => `<tr>
+        <th class="jadwal-jam" scope="row">
+          <div class="name">Jam ke-${slot + 1}</div>
+          <div class="meta slot-time">${slotTime[0]}–${slotTime[1]}</div>
+        </th>
+        ${state.rombels.map((r) => {
+          const e = jadwalEntry(r.id, day, slot);
+          const teacher = jadwalEntryTeacher(e);
+          return `<td data-jadwal-cell="${r.id}" data-day="${day}" data-slot="${slot}">
+            <div class="jadwal-cell-title">${esc(jadwalEntryTitle(e))}</div>
+            ${teacher ? '<div class="meta">' + esc(teacher) + "</div>" : ""}
+          </td>`;
+        }).join("")}
+      </tr>`).join("")}
+      </tbody>
+    </table>
+  </div>`;
+  }
+  const entries = state.schedule[jadwalSel.rombelId] || [];
+  return toolbar + `
   <div class="timetable timetable5" role="table" aria-label="${isBimbel() ? "Jadwal kelas program" : "Jadwal pelajaran rombel"}">
   ${DAYS.map((day, d) => `<section class="day-col ${d === di ? "today-col" : ""}">
       <h3>${day}${d === di ? ' <span class="pill pill-blue">Hari ini</span>' : ""}</h3>
       ${entries.filter((e) => e.day === d).sort((a, b) => a.slot - b.slot).map((e) => {
-        const m = e.mapelId ? subjectById(e.mapelId) : null;
-        return `<div class="session">
+        const teacher = jadwalEntryTeacher(e);
+        return `<div class="session" data-jadwal-cell="${jadwalSel.rombelId}" data-day="${e.day}" data-slot="${e.slot}">
           <div class="slot-time">Jam ke-${e.slot + 1} · ${SLOTS[e.slot][0]}–${SLOTS[e.slot][1]}</div>
-          <div class="title">${esc(m ? m.name : isBimbel() ? (e.label === "Upacara Bendera" ? "Pembukaan & Motivasi" : "Tryout / Pengayaan") : e.label)}</div>
-          ${m ? '<div class="meta">' + esc(teacherById(m.teacherId)?.name || "-") + "</div>" : ""}
+          <div class="title">${esc(jadwalEntryTitle(e))}</div>
+          ${teacher ? '<div class="meta">' + esc(teacher) + "</div>" : ""}
         </div>`;
       }).join("")}
     </section>`).join("")}
@@ -2299,7 +2369,12 @@ const ROUTES = {
   rombel: { title: () => isBimbel() ? "Kelas Program & Materi" : "Rombel & Mata Pelajaran",
     sub: () => isBimbel() ? "Kelas program, mentor kelas & tutor pengampu" : "Rombongan belajar, wali kelas & guru pengampu", view: viewRombel },
   jadwal: { title: () => isBimbel() ? "Jadwal Kelas" : "Jadwal Pelajaran",
-    sub: () => "Senin–Jumat, jam ke-1 s.d. ke-8 per " + classLabelLower(), view: viewJadwal },
+    sub: () => (jadwalSel.rombelId !== "all" && rombelById(jadwalSel.rombelId))
+      ? "Jadwal seminggu penuh " + className(rombelById(jadwalSel.rombelId)) + " · Senin–Jumat, jam ke-1 s.d. ke-8"
+      : isBimbel()
+        ? "Semua kelas program per hari — pilih kelas program untuk jadwal seminggu penuh"
+        : "Semua kelas per hari — pilih kelas untuk jadwal seminggu penuh",
+    view: viewJadwal },
   absensi: { title: "Absensi", sub: () => "Kehadiran siswa per " + classLabelLower() + " & kehadiran " + (isBimbel() ? "tutor" : "guru"), view: viewAbsensi },
   nilai: { title: () => isBimbel() ? "Hasil Belajar" : "Nilai & Rapor",
     sub: () => isBimbel() ? "Input nilai oleh tutor, rangkuman & catatan tutor" : "Input nilai, KKM, peringkat & rapor ringkas", view: viewNilai },
@@ -2389,6 +2464,9 @@ function bindView(route) {
   }
   if (route === "jadwal") {
     $("#jadwalRombel").addEventListener("change", (e) => { jadwalSel.rombelId = e.target.value; render(); });
+    $$("[data-jadwal-day]").forEach((b) => b.addEventListener("click", () => {
+      jadwalSel.day = Number(b.dataset.jadwalDay); render();
+    }));
   }
   if (route === "absensi") {
     $$("[data-att-tab]").forEach((b) => b.addEventListener("click", () => { attTab = b.dataset.attTab; render(); }));
@@ -2583,7 +2661,7 @@ function init() {
       teacherFilter = { q: "", status: "" };
       ppdbFilter = { status: "", jalur: "" };
       bosFilter = { jenis: "" }; sppFilter = { status: "", rombelId: "" }; sppBimbelFilter = { status: "", rombelId: "" }; keuanganTab = "utama";
-      attSel = { rombelId: "", date: "" }; attTab = "siswa"; teacherAttSel = { date: "" }; jadwalSel = { rombelId: "" }; nilaiSel = { rombelId: "", mapelId: "", teacherId: "" };
+      attSel = { rombelId: "", date: "" }; attTab = "siswa"; teacherAttSel = { date: "" }; jadwalSel = { rombelId: "all", day: null }; nilaiSel = { rombelId: "", mapelId: "", teacherId: "" };
       applyModeUI(); render(); toast("Data demo direset ke contoh awal");
     }));
   window.addEventListener("hashchange", render);
