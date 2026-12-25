@@ -1,4 +1,4 @@
-# REI EduManage — Demo Sistem Manajemen Sekolah & Bimbel
+# SekolahKu — Demo Sistem Manajemen Sekolah & Bimbel
 
 Demo interaktif **Sistem Manajemen Sekolah & Bimbel** oleh **REI SOLUTIONS**
 (ENGINEERING THE FUTURE), dirancang untuk ditawarkan ke tiga segmen di
@@ -99,7 +99,7 @@ adalah istilah, keuangan, penerimaan siswa, dan status pengajar.
   ringkasan keuangan sesuai mode (swasta: ringkasan SPP semester + grafik
   penerimaan SPP per bulan sebagai arus kas cicilan), siswa nilai tertinggi, ekspor CSV
   siswa/guru/nilai/keuangan.
-- Semua perubahan persisten di `localStorage` (kunci `rei-edumanage-demo-v4`, termasuk mode aktif);
+- Semua perubahan persisten di `localStorage` (kunci `sekolahku-demo-v4`, termasuk mode aktif);
   tombol **Reset data demo** mengembalikan data contoh awal (mode Negeri).
 
 Data contoh: 36 siswa di 6 rombel/kelas program beserta data orang tua,

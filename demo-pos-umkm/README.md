@@ -1,4 +1,4 @@
-# Rei POS — Demo Kasir, Stok & Laporan UMKM
+# CuanKu — Demo Kasir, Stok & Laporan UMKM
 
 Demo interaktif aplikasi kasir (POS) untuk UMKM Indonesia oleh **REI SOLUTIONS**,
 dengan toko fiktif **Toko Berkah Contoh** (kelontong/sembako, minuman, snack,
