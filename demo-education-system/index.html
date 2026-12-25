@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REI EduManage — Demo Education Management System</title>
-<meta name="description" content="Demo interaktif Education Management System oleh REI SOLUTIONS. Data contoh fiktif, tersimpan hanya di browser Anda.">
+<title>REI EduManage — Demo Sistem Manajemen Sekolah</title>
+<meta name="description" content="Demo interaktif Sistem Manajemen Sekolah oleh REI SOLUTIONS untuk sekolah negeri dan swasta. Data contoh fiktif, tersimpan hanya di browser Anda.">
 <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,21 +18,31 @@
       <img src="assets/img/logo-symbol.svg" alt="" width="40" height="40">
       <div class="brand-text">
         <strong>REI EduManage</strong>
-        <span>Education Management System</span>
+        <span>Sistem Manajemen Sekolah</span>
       </div>
     </div>
     <div class="institution">
-      <span class="institution-label">Institusi</span>
-      <strong>Lembaga Contoh Nusantara</strong>
+      <span class="institution-label">Sekolah (fiktif)</span>
+      <strong id="schoolName">SMA Negeri Contoh Nusantara</strong>
       <span class="demo-badge">DEMO</span>
+      <div class="mode-toggle" role="group" aria-label="Mode sekolah: negeri atau swasta">
+        <button type="button" id="modeNegeri" aria-pressed="true">Negeri</button>
+        <button type="button" id="modeSwasta" aria-pressed="false">Swasta</button>
+      </div>
+      <span class="mode-note" id="modeNote">Mode Negeri: keuangan Dana BOS, PPDB jalur zonasi/prestasi/afirmasi.</span>
     </div>
     <nav class="nav" id="mainNav" aria-label="Menu aplikasi">
       <a href="#/dashboard" data-route="dashboard"><span class="nav-icon" aria-hidden="true">▦</span>Dashboard</a>
       <a href="#/siswa" data-route="siswa"><span class="nav-icon" aria-hidden="true">◎</span>Siswa</a>
-      <a href="#/kelas" data-route="kelas"><span class="nav-icon" aria-hidden="true">▤</span>Kelas</a>
+      <a href="#/guru" data-route="guru"><span class="nav-icon" aria-hidden="true">◉</span>Guru &amp; Tendik</a>
+      <a href="#/rombel" data-route="rombel"><span class="nav-icon" aria-hidden="true">▤</span>Rombel &amp; Mapel</a>
+      <a href="#/jadwal" data-route="jadwal"><span class="nav-icon" aria-hidden="true">▦</span>Jadwal Pelajaran</a>
       <a href="#/absensi" data-route="absensi"><span class="nav-icon" aria-hidden="true">✓</span>Absensi</a>
-      <a href="#/jadwal" data-route="jadwal"><span class="nav-icon" aria-hidden="true">▦</span>Jadwal</a>
-      <a href="#/pembayaran" data-route="pembayaran"><span class="nav-icon" aria-hidden="true">Rp</span>Pembayaran</a>
+      <a href="#/nilai" data-route="nilai"><span class="nav-icon" aria-hidden="true">★</span>Nilai &amp; Rapor</a>
+      <a href="#/ppdb" data-route="ppdb"><span class="nav-icon" aria-hidden="true">➜</span>PPDB</a>
+      <a href="#/keuangan" data-route="keuangan"><span class="nav-icon" aria-hidden="true">Rp</span>Keuangan</a>
+      <a href="#/inventaris" data-route="inventaris"><span class="nav-icon" aria-hidden="true">▣</span>Inventaris</a>
+      <a href="#/pengumuman" data-route="pengumuman"><span class="nav-icon" aria-hidden="true">!</span>Pengumuman</a>
       <a href="#/laporan" data-route="laporan"><span class="nav-icon" aria-hidden="true">▥</span>Laporan</a>
     </nav>
     <div class="sidebar-footer">
@@ -47,18 +57,18 @@
       <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-expanded="false">☰</button>
       <div class="topbar-title">
         <h1 id="pageTitle">Dashboard</h1>
-        <p id="pageSubtitle">Ringkasan operasional lembaga hari ini</p>
+        <p id="pageSubtitle">Ringkasan sekolah hari ini</p>
       </div>
       <div class="topbar-actions">
         <span class="today" id="todayLabel"></span>
-        <span class="avatar" aria-hidden="true">AD</span>
-        <div class="user-meta"><strong>Admin Demo</strong><span>Administrator</span></div>
+        <span class="avatar" aria-hidden="true">KS</span>
+        <div class="user-meta"><strong>Kepala Sekolah</strong><span>Akun demo</span></div>
       </div>
     </header>
 
     <div class="demo-banner" role="note">
       <strong>DEMO</strong>
-      <span>Data contoh fiktif untuk keperluan demonstrasi — tersimpan hanya di browser Anda, tidak dikirim ke server mana pun.</span>
+      <span>Data contoh fiktif untuk demonstrasi ke sekolah negeri &amp; swasta — tersimpan hanya di browser Anda, tidak dikirim ke server mana pun. Gunakan toggle Negeri/Swasta di menu samping.</span>
     </div>
 
     <main class="view" id="view" tabindex="-1"></main>
@@ -91,6 +101,7 @@
 </div>
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+<div id="printArea" aria-hidden="true"></div>
 
 <script src="assets/js/app.js"></script>
 </body>
