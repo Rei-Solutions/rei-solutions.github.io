@@ -174,7 +174,7 @@ td .meta{font-size:12px;color:var(--muted)}
 .sidebar{overflow-y:auto}
 .nav a{padding:8px 12px}
 .mode-toggle{display:flex;margin-top:12px;border:1px solid rgba(192,199,206,.35);border-radius:10px;overflow:hidden}
-.mode-toggle button{flex:1;border:none;background:transparent;color:#c7d2de;padding:9px 6px;font-weight:700;cursor:pointer;font-size:13px}
+.mode-toggle button{flex:1;border:none;background:transparent;color:#c7d2de;padding:9px 2px;font-weight:700;cursor:pointer;font-size:12.5px}
 .mode-toggle button.active{background:var(--blue);color:#fff}
 .mode-note{font-size:11px;color:var(--titanium);margin-top:8px;line-height:1.45}
 .timetable5{grid-template-columns:repeat(5,minmax(170px,1fr))}
@@ -211,3 +211,6 @@ td .meta{font-size:12px;color:var(--muted)}
 .pl-positive{color:var(--green)!important}.pl-negative{color:var(--red)!important}
 .note-area{width:100%;min-height:76px;resize:vertical}
 .rapor-note{background:var(--cloud);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+
+/* v4: three-way mode toggle */
+.mode-toggle button{white-space:nowrap}

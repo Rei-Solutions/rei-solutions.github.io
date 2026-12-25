@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>REI EduManage — Demo Sistem Manajemen Sekolah</title>
-<meta name="description" content="Demo interaktif Sistem Manajemen Sekolah oleh REI SOLUTIONS untuk sekolah negeri dan swasta. Data contoh fiktif, tersimpan hanya di browser Anda.">
+<title>REI EduManage — Demo Sistem Manajemen Sekolah & Bimbel</title>
+<meta name="description" content="Demo interaktif Sistem Manajemen Sekolah & Bimbel oleh REI SOLUTIONS untuk sekolah negeri, sekolah swasta, dan bimbel. Data contoh fiktif, tersimpan hanya di browser Anda.">
 <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,16 +18,17 @@
       <img src="assets/img/logo-symbol.svg" alt="" width="40" height="40">
       <div class="brand-text">
         <strong>REI EduManage</strong>
-        <span>Sistem Manajemen Sekolah</span>
+        <span id="brandSubtitle">Sistem Manajemen Sekolah</span>
       </div>
     </div>
     <div class="institution">
-      <span class="institution-label">Sekolah (fiktif)</span>
+      <span class="institution-label" id="institutionLabel">Sekolah (fiktif)</span>
       <strong id="schoolName">SMA Negeri Contoh Nusantara</strong>
       <span class="demo-badge">DEMO</span>
-      <div class="mode-toggle" role="group" aria-label="Mode sekolah: negeri atau swasta">
+      <div class="mode-toggle" role="group" aria-label="Mode lembaga: negeri, swasta, atau bimbel">
         <button type="button" id="modeNegeri" aria-pressed="true">Negeri</button>
         <button type="button" id="modeSwasta" aria-pressed="false">Swasta</button>
+        <button type="button" id="modeBimbel" aria-pressed="false">Bimbel</button>
       </div>
       <span class="mode-note" id="modeNote">Mode Negeri: keuangan Dana BOS, PPDB jalur zonasi/prestasi/afirmasi.</span>
     </div>
@@ -62,13 +63,13 @@
       <div class="topbar-actions">
         <span class="today" id="todayLabel"></span>
         <span class="avatar" aria-hidden="true">KS</span>
-        <div class="user-meta"><strong>Kepala Sekolah</strong><span>Akun demo</span></div>
+        <div class="user-meta"><strong id="userRole">Kepala Sekolah</strong><span>Akun demo</span></div>
       </div>
     </header>
 
     <div class="demo-banner" role="note">
       <strong>DEMO</strong>
-      <span>Data contoh fiktif untuk demonstrasi ke sekolah negeri &amp; swasta — tersimpan hanya di browser Anda, tidak dikirim ke server mana pun. Gunakan toggle Negeri/Swasta di menu samping.</span>
+      <span>Data contoh fiktif untuk demonstrasi ke sekolah negeri, sekolah swasta &amp; bimbel — tersimpan hanya di browser Anda, tidak dikirim ke server mana pun. Gunakan toggle Negeri/Swasta/Bimbel di menu samping.</span>
     </div>
 
     <main class="view" id="view" tabindex="-1"></main>

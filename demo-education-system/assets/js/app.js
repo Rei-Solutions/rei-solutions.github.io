@@ -1,8 +1,8 @@
 "use strict";
-/* REI EduManage — Demo Sistem Manajemen Sekolah oleh REI SOLUTIONS.
-   Untuk sekolah negeri & swasta (toggle mode). Seluruh data contoh fiktif,
-   tersimpan hanya di localStorage browser pengunjung. */
-const STORAGE_KEY = "rei-edumanage-demo-v3";
+/* REI EduManage — Demo Sistem Manajemen Sekolah & Bimbel oleh REI SOLUTIONS.
+   Untuk sekolah negeri, sekolah swasta & bimbel (toggle mode). Seluruh data
+   contoh fiktif, tersimpan hanya di localStorage browser pengunjung. */
+const STORAGE_KEY = "rei-edumanage-demo-v4";
 const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
 const ALL_DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -14,6 +14,14 @@ const KKM = 75;
 const SPP_SEMESTER = "Semester Ganjil 2025/2026";
 const SPP_DUE_DATE = "2025-12-10";
 const sppFeeForRombelId = (rombelId) => (rombelId === "rombel-5" || rombelId === "rombel-6" ? 3900000 : 3600000);
+/* Mode Bimbel: rombel yang sama ditampilkan sebagai kelas program, SPP bulanan
+   per program, dan istilah tutor/mentor menggantikan guru/wali kelas. */
+const BIMBEL_PROGRAMS = { "rombel-1": "Coding Dasar", "rombel-2": "Coding Lanjutan",
+  "rombel-3": "Matematika", "rombel-4": "Bahasa Inggris", "rombel-5": "Sains", "rombel-6": "Persiapan Ujian" };
+const BIMBEL_SPP_FEE = { "rombel-1": 600000, "rombel-2": 700000, "rombel-3": 500000,
+  "rombel-4": 550000, "rombel-5": 650000, "rombel-6": 750000 };
+const BIMBEL_MONTH = "Desember 2025";
+const BIMBEL_SPP_DUE = "2025-12-10";
 
 /* ---------- Utilities ---------- */
 const $ = (sel, root) => (root || document).querySelector(sel);
@@ -54,6 +62,13 @@ function seedState() {
     { id: "guru-11", name: "Dedi Kurniawan, A.Md.", jabatan: "Kepala Tata Usaha", mapelId: "", nip: "19900819 201402 1 011", statusNegeri: "PPPK", statusSwasta: "Tetap Yayasan" },
     { id: "guru-12", name: "Intan Permata, S.I.Pust.", jabatan: "Pustakawan", mapelId: "", nip: "19971203 202201 2 012", statusNegeri: "Honorer", statusSwasta: "Guru Tidak Tetap" },
   ];
+  const bimbelRoles = [
+    ["Kepala Bimbel", "Tetap"], ["Koordinator Akademik", "Tutor Tetap"], ["Tutor", "Tutor Tetap"],
+    ["Tutor", "Tutor Tetap"], ["Tutor", "Tutor Paruh Waktu"], ["Tutor", "Tutor Tetap"],
+    ["Tutor", "Tutor Tetap"], ["Tutor", "Tutor Paruh Waktu"], ["Tutor", "Tutor Tetap"],
+    ["Admin & Keuangan", "Staf Tetap"], ["Kepala Admin", "Staf Tetap"], ["Staf Perpustakaan & Modul", "Staf Paruh Waktu"],
+  ];
+  teachers.forEach((g, i) => { g.jabatanBimbel = bimbelRoles[i][0]; g.statusBimbel = bimbelRoles[i][1]; });
   const subjects = [
     { id: "mapel-1", name: "Matematika", teacherId: "guru-2", kkm: KKM },
     { id: "mapel-2", name: "Bahasa Indonesia", teacherId: "guru-3", kkm: KKM },
@@ -160,6 +175,9 @@ function seedState() {
     feeStatus: i % 3 === 2 ? "belum" : "lunas",
     date: dateKey(new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - (i % 10)))),
   }));
+  const promoList = ["Promo Gelombang 1 — gratis biaya pendaftaran", "Promo kakak-beradik 20%",
+    "Promo early bird — potongan SPP bulan pertama", "Promo siswa berprestasi"];
+  ppdb.forEach((x, i) => { x.promo = promoList[i % promoList.length]; });
   // Keuangan negeri: Dana BOS
   const y = 2025; // semester contoh tetap: Ganjil 2025/2026
   const bos = [
@@ -198,6 +216,18 @@ function seedState() {
     return { id: "spp-" + (i + 1), studentId: s.id, semester: SPP_SEMESTER, total,
       dueDate: SPP_DUE_DATE, payments };
   });
+  // Keuangan bimbel: SPP BULANAN per program (Desember 2025), status
+  // lunas/belum/terlambat diturunkan dari pembayaran vs jatuh tempo.
+  const sppBimbel = students.filter((s) => s.status === "aktif").map((s, i) => {
+    const total = BIMBEL_SPP_FEE[s.rombelId];
+    const kind = i % 5 < 4 ? "lunas" : i % 10 === 9 ? "terlambat" : "belum";
+    return { id: "spp-bimbel-" + (i + 1), studentId: s.id, semester: BIMBEL_MONTH, total, overdue: kind === "terlambat",
+      dueDate: BIMBEL_SPP_DUE,
+      payments: kind === "lunas"
+        ? [{ id: "spp-bimbel-bayar-" + (i + 1), date: dateKey(new Date(2025, 11, 3 + (i % 7))),
+             amount: total, method: sppMethods[i % sppMethods.length] }]
+        : [] };
+  });
   const assets = [
     { id: "aset-1", name: "Ruang Kelas (6 ruang)", kategori: "Gedung & Ruang", jumlah: 6, lokasi: "Gedung A", kondisi: "baik", tahun: 2018 },
     { id: "aset-2", name: "Laboratorium Komputer", kategori: "Laboratorium", jumlah: 1, lokasi: "Gedung B Lt. 1", kondisi: "baik", tahun: 2021 },
@@ -226,8 +256,17 @@ function seedState() {
     [3700000,600000,210000,0,0,0],[3100000,500000,160000,0,0,0],[3000000,450000,150000,0,0,0],
     [2300000,300000,80000,1800000,250000,50000],
   ];
+  // [honorPokokBimbel, tunjanganBimbel, potonganBimbel] — tutor paruh waktu.
+  const payrollBimbelSeed = [
+    [2400000,300000,100000],[1000000,150000,50000],[900000,100000,50000],[850000,100000,50000],
+    [750000,100000,0],[900000,100000,50000],[1000000,150000,50000],[700000,50000,0],
+    [850000,100000,0],[1200000,150000,50000],[1100000,150000,50000],[800000,50000,0],
+  ];
   const payroll = teachers.map((guru, i) => ({
     teacherId: guru.id,
+    bimbel: { gajiPokok: payrollBimbelSeed[i][0], tunjangan: payrollBimbelSeed[i][1],
+      potongan: payrollBimbelSeed[i][2], status: i % 4 === 3 ? "belum" : "dibayar",
+      paidDate: i % 4 === 3 ? "" : "2025-12-01" },
     swasta: { gajiPokok: payrollSeed[i][0], tunjangan: payrollSeed[i][1], potongan: payrollSeed[i][2],
       status: i % 4 === 3 ? "belum" : "dibayar", paidDate: i % 4 === 3 ? "" : "2025-12-01" },
     negeri: { gajiPokok: payrollSeed[i][3], tunjangan: payrollSeed[i][4], potongan: payrollSeed[i][5],
@@ -242,6 +281,7 @@ function seedState() {
       { id: "inc-sw-yayasan-" + m, mode: "swasta", kategori: "Dana Yayasan & Donasi", uraian: "Subsidi operasional yayasan", nominal: 38000000, date: d(5) },
       { id: "inc-sw-kantin-" + m, mode: "swasta", kategori: "Kantin & Koperasi", uraian: "Setoran kantin/koperasi sekolah", nominal: 2500000, date: d(25) },
       { id: "inc-ng-kantin-" + m, mode: "negeri", kategori: "Kantin & Koperasi", uraian: "Setoran kantin/koperasi sekolah", nominal: 1500000, date: d(25) },
+      { id: "inc-bb-daftar-" + m, mode: "bimbel", kategori: "Pendaftaran Siswa Baru", uraian: "Biaya pendaftaran siswa baru bimbel", nominal: [1500000,1250000,1000000,1250000,1000000,1500000][m - 6], date: d(10) },
     );
     operationalExpenses.push(
       { id: "opex-sw-listrik-" + m, mode: "swasta", kategori: "Listrik, Air & Internet", uraian: "Tagihan utilitas dan internet", nominal: 2200000, date: d(15) },
@@ -249,6 +289,10 @@ function seedState() {
       { id: "opex-sw-sarpras-" + m, mode: "swasta", kategori: "Pemeliharaan Sarpras", uraian: "Perbaikan ringan dan kebersihan", nominal: 1400000, date: d(20) },
       { id: "opex-sw-kegiatan-" + m, mode: "swasta", kategori: "Kegiatan Pembelajaran", uraian: "Bahan ajar, praktikum, dan kegiatan siswa", nominal: 1300000, date: d(12) },
       { id: "opex-sw-lain-" + m, mode: "swasta", kategori: "Transport & Lainnya", uraian: "Transport dinas dan kebutuhan lain", nominal: 500000, date: d(22) },
+      { id: "opex-bb-sewa-" + m, mode: "bimbel", kategori: "Sewa Ruang Kelas", uraian: "Sewa gedung/ruang belajar bimbel", nominal: 2200000, date: d(5) },
+      { id: "opex-bb-utilitas-" + m, mode: "bimbel", kategori: "Listrik, Air & Internet", uraian: "Tagihan utilitas dan internet", nominal: 700000, date: d(15) },
+      { id: "opex-bb-modul-" + m, mode: "bimbel", kategori: "Modul & ATK", uraian: "Cetak modul, soal latihan, dan ATK", nominal: 500000, date: d(18) },
+      { id: "opex-bb-marketing-" + m, mode: "bimbel", kategori: "Pemasaran", uraian: "Iklan, brosur, dan promo pendaftaran", nominal: 600000, date: d(8) },
     );
   }
   otherIncome.push({ id: "inc-sw-ppdb", mode: "swasta", kategori: "Pendaftaran PPDB",
@@ -291,8 +335,8 @@ function seedState() {
     });
     raporNotes[s.id].wali += " Keunggulan terlihat pada " + strongest + ".";
   });
-  return { version: 3, mode: "negeri", teachers, subjects, rombels, students, grades, schedule,
-    attendance, teacherAttendance, ppdb, ppdbQuota: 24, bos, spp, payroll,
+  return { version: 4, mode: "negeri", teachers, subjects, rombels, students, grades, schedule,
+    attendance, teacherAttendance, ppdb, ppdbQuota: 24, bos, spp, sppBimbel, payroll,
     otherIncome, operationalExpenses, raporNotes, assets, announcements,
     activity: [
       { text: "Absensi rombel X-1 disimpan", when: "Hari ini" },
@@ -306,7 +350,7 @@ let state;
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { const parsed = JSON.parse(raw); if (parsed && parsed.version === 3) return parsed; }
+    if (raw) { const parsed = JSON.parse(raw); if (parsed && parsed.version === 4) return parsed; }
   } catch (e) { /* fall through to seed */ }
   const seeded = seedState();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
@@ -318,13 +362,27 @@ function logActivity(text) {
   state.activity = state.activity.slice(0, 8);
 }
 const isNegeri = () => state.mode === "negeri";
-const schoolName = () => isNegeri() ? "SMA Negeri Contoh Nusantara" : "SMA Contoh Nusantara";
+const isSwasta = () => state.mode === "swasta";
+const isBimbel = () => state.mode === "bimbel";
+const modeName = () => isNegeri() ? "Negeri" : isSwasta() ? "Swasta" : "Bimbel";
+const schoolName = () => isNegeri() ? "SMA Negeri Contoh Nusantara"
+  : isSwasta() ? "SMA Contoh Nusantara" : "Bimbel Contoh Nusantara";
+/* Istilah yang menyesuaikan mode lembaga. */
+const className = (r) => !r ? "-" : isBimbel() ? (BIMBEL_PROGRAMS[r.id] || r.name) : r.name;
+const classLabel = () => isBimbel() ? "Kelas Program" : "Rombel";
+const classLabelLower = () => isBimbel() ? "kelas program" : "rombel";
+const teacherLabel = () => isBimbel() ? "Tutor & Staf" : "Guru & Tendik";
+const mentorLabel = () => isBimbel() ? "Mentor Kelas" : "Wali Kelas";
+const subjectLabel = () => isBimbel() ? "Materi" : "Mata Pelajaran";
+const admissionsLabel = () => isBimbel() ? "Pendaftaran Siswa Baru" : "PPDB";
+const headLabel = () => isBimbel() ? "Kepala Bimbel" : "Kepala Sekolah";
+const teacherJabatan = (g) => isBimbel() ? (g.jabatanBimbel || "Tutor") : g.jabatan;
 const rombelById = (id) => state.rombels.find((r) => r.id === id);
 const subjectById = (id) => state.subjects.find((m) => m.id === id);
 const teacherById = (id) => state.teachers.find((t) => t.id === id);
 const studentById = (id) => state.students.find((s) => s.id === id);
 const activeStudents = () => state.students.filter((s) => s.status === "aktif");
-const teacherStatus = (t) => isNegeri() ? t.statusNegeri : t.statusSwasta;
+const teacherStatus = (t) => isNegeri() ? t.statusNegeri : isSwasta() ? t.statusSwasta : (t.statusBimbel || "Tutor Tetap");
 function studentAvg(sid) {
   const g = state.grades[sid] || {};
   const vals = state.subjects.map((m) => g[m.id]).filter((v) => typeof v === "number");
@@ -374,6 +432,23 @@ function sppTotals() {
     pct: total ? Math.round((collected / total) * 100) : 0,
     pctLunas: rows.length ? Math.round((counts.lunas / rows.length) * 100) : 0 };
 }
+/* SPP bimbel: tagihan BULANAN per program; terlambat = belum bayar melewati
+   jatuh tempo bulan berjalan (demo Desember 2025). */
+function sppBimbelStatus(bill) {
+  if (sppPaid(bill) >= bill.total) return "lunas";
+  if (sppPaid(bill) > 0) return "cicilan";
+  return bill.overdue ? "terlambat" : "belum";
+}
+const sppBimbelBillForStudent = (studentId) => (state.sppBimbel || []).find((b) => b.studentId === studentId);
+function sppBimbelTotals() {
+  const rows = state.sppBimbel || [];
+  const total = rows.reduce((a, b) => a + b.total, 0);
+  const collected = rows.reduce((a, b) => a + sppPaid(b), 0);
+  const counts = { lunas: 0, belum: 0, terlambat: 0, cicilan: 0 };
+  rows.forEach((b) => { counts[sppBimbelStatus(b)]++; });
+  return { rows, total, collected, outstanding: total - collected, counts,
+    pct: total ? Math.round((collected / total) * 100) : 0 };
+}
 function parentData(s) {
   const ot = s.orangTua || {};
   return {
@@ -387,9 +462,10 @@ const SEMESTER_MONTHS = ["2025-07","2025-08","2025-09","2025-10","2025-11","2025
 const inSemester = (date) => SEMESTER_MONTHS.some((m) => String(date || "").startsWith(m));
 const payrollFor = (teacherId) => (state.payroll || []).find((x) => x.teacherId === teacherId);
 const payrollEligible = (guru) => !isNegeri() || guru.statusNegeri === "Honorer";
+const payrollModeKey = () => isNegeri() ? "negeri" : isSwasta() ? "swasta" : "bimbel";
 function payrollComponents(guru) {
   const rec = payrollFor(guru.id);
-  const c = rec ? (isNegeri() ? rec.negeri : rec.swasta) : { gajiPokok: 0, tunjangan: 0, potongan: 0, status: "belum", paidDate: "" };
+  const c = rec && rec[payrollModeKey()] ? rec[payrollModeKey()] : { gajiPokok: 0, tunjangan: 0, potongan: 0, status: "belum", paidDate: "" };
   return { ...c, bersih: c.gajiPokok + c.tunjangan - c.potongan };
 }
 function payrollTotals() {
@@ -422,7 +498,7 @@ function financePL() {
         other.filter((x) => x.date.startsWith(m)).reduce((a, x) => a + x.nominal, 0),
       expense: payrollMonthly + bosOut.filter((b) => b.date.startsWith(m)).reduce((a, b) => a + b.nominal, 0),
     }));
-  } else {
+  } else if (isSwasta()) {
     const other = (state.otherIncome || []).filter((x) => x.mode === "swasta" && inSemester(x.date));
     const opex = (state.operationalExpenses || []).filter((x) => x.mode === "swasta" && inSemester(x.date));
     incomeItems = [{ label: "SPP terkumpul (semester)", value: sppTotals().collected },
@@ -434,6 +510,22 @@ function financePL() {
       income: state.spp.reduce((sum, b) => sum + b.payments.filter((x) => x.date.startsWith(m))
           .reduce((a, x) => a + x.amount, 0), 0) +
         other.filter((x) => x.date.startsWith(m)).reduce((a, x) => a + x.nominal, 0),
+      expense: payrollMonthly + opex.filter((x) => x.date.startsWith(m)).reduce((a, x) => a + x.nominal, 0),
+    }));
+  } else {
+    // Bimbel: SPP bulanan terkumpul bulan berjalan dianggap pola tiap bulan
+    // semester contoh, ditambah pendaftaran siswa baru; pengeluaran honor
+    // tutor/staf + operasional bimbel.
+    const other = (state.otherIncome || []).filter((x) => x.mode === "bimbel" && inSemester(x.date));
+    const opex = (state.operationalExpenses || []).filter((x) => x.mode === "bimbel" && inSemester(x.date));
+    const sppMonthly = sppBimbelTotals().collected;
+    incomeItems = [{ label: "SPP bulanan terkumpul (6 bulan)", value: sppMonthly * SEMESTER_MONTHS.length },
+      ...groupSum(other, (x) => x.kategori, (x) => x.nominal)];
+    expenseItems = [{ label: "Beban honor tutor & staf (6 bulan)", value: payrollSemester },
+      ...groupSum(opex, (x) => x.kategori, (x) => x.nominal)];
+    monthly = SEMESTER_MONTHS.map((m) => ({
+      label: MONTHS[Number(m.slice(5)) - 1].slice(0, 3),
+      income: sppMonthly + other.filter((x) => x.date.startsWith(m)).reduce((a, x) => a + x.nominal, 0),
       expense: payrollMonthly + opex.filter((x) => x.date.startsWith(m)).reduce((a, x) => a + x.nominal, 0),
     }));
   }
@@ -570,7 +662,7 @@ function viewDashboard() {
       ${rusak.map((a) => `<div class="list-item"><div class="grow"><div class="title">${esc(a.name)}</div>
         <div class="meta">${esc(a.lokasi)} · ${a.jumlah} unit</div></div>${statusPill(a.kondisi)}</div>`).join("")}
       </div><p style="margin:14px 0 0"><a href="#/keuangan">Kelola Dana BOS →</a></p>`;
-  } else {
+  } else if (isSwasta()) {
     const spp = sppTotals();
     financeKpi = `<div class="card"><div class="kpi-label">SPP ${esc(SPP_SEMESTER)}</div>
       <div class="kpi-value" style="font-size:24px">${rp(spp.collected)}</div>
@@ -594,44 +686,68 @@ function viewDashboard() {
         }).join("") + '</div><p style="margin:14px 0 0"><a href="#/keuangan">Kelola pembayaran SPP →</a></p>'
       : '<div class="empty"><strong>Semua SPP semester lunas</strong>Tidak ada sisa tagihan semester ini.</div>';
   }
+  if (isBimbel()) {
+    const spp = sppBimbelTotals();
+    financeKpi = `<div class="card"><div class="kpi-label">SPP Bulanan — ${esc(BIMBEL_MONTH)}</div>
+      <div class="kpi-value" style="font-size:24px">${rp(spp.collected)}</div>
+      <div class="kpi-note"><strong>${spp.pct}%</strong> dari target bulan ini ${rp(spp.total)} · sisa ${rp(spp.outstanding)}</div>
+      <div class="progress"><div style="width:${spp.pct}%"></div></div></div>`;
+    financeCard = `<div class="card"><h3>Status SPP Bulanan per Program</h3>
+      <p class="sub">${spp.rows.length} tagihan SPP ${esc(BIMBEL_MONTH)} (Rp500rb–750rb/bulan sesuai program)</p>
+      ${donutChart([
+        { label: "Lunas", value: spp.counts.lunas, color: "#14804a" },
+        { label: "Belum bayar", value: spp.counts.belum, color: "#d9a400" },
+        { label: "Terlambat", value: spp.counts.terlambat, color: "#b3261e" },
+      ], "lunas")}</div>`;
+    const attention = spp.rows.filter((b) => sppBimbelStatus(b) !== "lunas")
+      .sort((a, b) => sppRemaining(b) - sppRemaining(a)).slice(0, 5);
+    attentionTitle = "Perlu Perhatian — SPP Bulan Ini";
+    attentionBody = attention.length
+      ? '<div class="list">' + attention.map((b) => {
+          const s = studentById(b.studentId);
+          return `<div class="list-item"><div class="grow"><div class="title">${esc(s?.name || "-")}</div>
+            <div class="meta">${esc(className(rombelById(s?.rombelId)))} · tagihan ${rp(b.total)} · orang tua ${esc(s ? parentData(s).ibu.telepon : "-")}</div></div>${statusPill(sppBimbelStatus(b))}</div>`;
+        }).join("") + '</div><p style="margin:14px 0 0"><a href="#/keuangan">Kelola SPP bulanan →</a></p>'
+      : '<div class="empty"><strong>Semua SPP bulan ini lunas</strong></div>';
+  }
   const di = todayDayIndex();
   const pl = financePL();
   const plKpi = `<div class="card"><div class="kpi-label">${pl.profit >= 0 ? "Laba (Surplus)" : "Rugi (Defisit)"} Semester</div>
     <div class="kpi-value" style="font-size:24px;color:${pl.profit >= 0 ? "var(--green)" : "var(--red)"}">${rp(pl.profit)}</div>
     <div class="kpi-note">Margin <strong>${String(pl.margin).replace(".", ",")}%</strong> · pemasukan ${rp(pl.totalIncome)} · pengeluaran ${rp(pl.totalExpense)}</div></div>`;
   return `
-  <section class="grid kpi-grid-6" aria-label="Indikator utama sekolah">
+  <section class="grid kpi-grid-6" aria-label="Indikator utama lembaga">
     <div class="card"><div class="kpi-label">Total Siswa Aktif</div><div class="kpi-value">${actives.length}</div>
       <div class="kpi-note">dari ${state.students.length} siswa terdaftar</div></div>
-    <div class="card"><div class="kpi-label">Guru &amp; Tendik</div><div class="kpi-value">${state.teachers.length}</div>
-      <div class="kpi-note">${state.teachers.filter((t) => t.mapelId).length} guru · ${state.teachers.filter((t) => !t.mapelId).length} tendik</div></div>
-    <div class="card"><div class="kpi-label">Rombel</div><div class="kpi-value">${state.rombels.length}</div>
-      <div class="kpi-note">X, XI, XII · kapasitas ${state.rombels[0]?.capacity || 32}/rombel</div></div>
+    <div class="card"><div class="kpi-label">${teacherLabel()}</div><div class="kpi-value">${state.teachers.length}</div>
+      <div class="kpi-note">${state.teachers.filter((t) => t.mapelId).length} ${isBimbel() ? "tutor" : "guru"} · ${state.teachers.filter((t) => !t.mapelId).length} ${isBimbel() ? "staf" : "tendik"}</div></div>
+    <div class="card"><div class="kpi-label">${classLabel()}</div><div class="kpi-value">${state.rombels.length}</div>
+      <div class="kpi-note">${isBimbel() ? "Coding · Matematika · Inggris · Sains · Ujian" : "X, XI, XII"} · kapasitas ${state.rombels[0]?.capacity || 32}/${classLabelLower()}</div></div>
     <div class="card"><div class="kpi-label">Kehadiran Terakhir</div><div class="kpi-value">${attToday}%</div>
       <div class="kpi-note">${esc(fmtDate(lastDate))}${di < 0 ? " (hari sekolah terakhir)" : ""}</div></div>
     ${financeKpi}
     ${plKpi}
   </section>
   <section class="grid two-col" style="margin-top:18px">
-    <div class="card"><h3>Tren Kehadiran 7 Hari Sekolah</h3><p class="sub">Persentase siswa hadir per hari, seluruh rombel</p>
+    <div class="card"><h3>Tren Kehadiran 7 Hari Sekolah</h3><p class="sub">Persentase siswa hadir per hari, seluruh ${classLabelLower()}</p>
       ${lineChart(trendPoints, trendLabels)}</div>
     ${financeCard}
   </section>
   <section class="grid two-col" style="margin-top:18px">
-    <div class="card"><h3>PPDB — Penerimaan Siswa Baru</h3>
-      <p class="sub">${isNegeri() ? "Jalur zonasi, prestasi, afirmasi &amp; perpindahan" : "Gelombang pendaftaran &amp; biaya pendaftaran"}</p>
+    <div class="card"><h3>${isBimbel() ? "Pendaftaran Siswa Baru" : "PPDB — Penerimaan Siswa Baru"}</h3>
+      <p class="sub">${isNegeri() ? "Jalur zonasi, prestasi, afirmasi &amp; perpindahan" : isSwasta() ? "Gelombang pendaftaran &amp; biaya pendaftaran" : "Gelombang, promo &amp; biaya pendaftaran"}</p>
       <div class="stat-row">
         <div class="stat"><strong>${ppdb.total}</strong><span>pendaftar</span></div>
         <div class="stat"><strong>${ppdb.diterima}</strong><span>diterima</span></div>
-        <div class="stat"><strong>${ppdb.kuota}</strong><span>kuota kursi</span></div>
+        <div class="stat"><strong>${ppdb.kuota}</strong><span>${isBimbel() ? "kuota kelas" : "kuota kursi"}</span></div>
         <div class="stat"><strong>${ppdb.pct}%</strong><span>kuota terisi</span></div>
       </div>
       <div class="progress"><div style="width:${ppdb.pct}%"></div></div>
-      <p style="margin:14px 0 0"><a href="#/ppdb">Kelola PPDB →</a></p></div>
+      <p style="margin:14px 0 0"><a href="#/ppdb">Kelola ${admissionsLabel()} →</a></p></div>
     <div class="card"><h3>${attentionTitle}</h3><p class="sub">Hal yang perlu tindak lanjut pimpinan</p>${attentionBody}</div>
   </section>
   <section class="grid two-col" style="margin-top:18px">
-    <div class="card"><h3>Pengumuman Terbaru</h3><p class="sub">Untuk warga sekolah</p>
+    <div class="card"><h3>Pengumuman Terbaru</h3><p class="sub">${isBimbel() ? "Untuk siswa & orang tua" : "Untuk warga sekolah"}</p>
       <div class="list">${state.announcements.slice(0, 3).map((a) => `
         <div class="list-item"><div class="grow"><div class="title">${esc(a.title)}</div>
         <div class="meta">${esc(fmtDate(a.date))} · ${esc(a.audience)}</div></div></div>`).join("")}</div>
@@ -655,9 +771,9 @@ function viewSiswa() {
   return `
   <div class="toolbar">
     <input class="input search" id="studentSearch" type="search" placeholder="Cari siswa / NISN / orang tua…" value="${esc(studentFilter.q)}" aria-label="Cari nama siswa, NISN, atau nama orang tua">
-    <select class="input" id="studentRombelFilter" aria-label="Filter rombel">
-      <option value="">Semua rombel</option>
-      ${state.rombels.map((r) => `<option value="${r.id}" ${studentFilter.rombelId === r.id ? "selected" : ""}>Rombel ${esc(r.name)}</option>`).join("")}
+    <select class="input" id="studentRombelFilter" aria-label="Filter ${classLabelLower()}">
+      <option value="">Semua ${classLabelLower()}</option>
+      ${state.rombels.map((r) => `<option value="${r.id}" ${studentFilter.rombelId === r.id ? "selected" : ""}>${isBimbel() ? "" : "Rombel "}${esc(className(r))}</option>`).join("")}
     </select>
     <select class="input" id="studentStatusFilter" aria-label="Filter status">
       <option value="">Semua status</option>
@@ -668,12 +784,12 @@ function viewSiswa() {
     <button type="button" class="btn btn-primary" id="addStudentBtn">+ Tambah Siswa</button>
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>Siswa</th><th>NISN</th><th>Rombel</th><th>L/P</th><th>Orang Tua (Kontak Utama)</th><th>Rata-rata Nilai</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead>
+    <thead><tr><th>Siswa</th><th>${isBimbel() ? "ID Siswa" : "NISN"}</th><th>${classLabel()}</th><th>L/P</th><th>Orang Tua (Kontak Utama)</th><th>Rata-rata Nilai</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead>
     <tbody>
     ${rows.length ? rows.map((s) => `<tr>
       <td><div class="name">${esc(s.name)}</div><div class="meta">NISN ${esc(s.nisn)}</div></td>
       <td style="font-family:'JetBrains Mono',monospace;font-size:13px">${esc(s.nisn)}</td>
-      <td><span class="pill pill-blue">${esc(rombelById(s.rombelId)?.name || "-")}</span></td>
+      <td><span class="pill pill-blue">${esc(className(rombelById(s.rombelId)))}</span></td>
       <td>${s.gender === "L" ? "Laki-laki" : "Perempuan"}</td>
       <td>${(() => { const ot = parentData(s); return `<div class="name">${esc(ot.ibu.nama)}</div>
         <div class="meta">Ibu · ${esc(ot.ibu.telepon)}<br>Ayah: ${esc(ot.ayah.nama)}</div>`; })()}</td>
@@ -701,14 +817,14 @@ function studentFormHTML(s) {
       <select class="input" id="fGender">
         <option value="L" ${s.gender !== "P" ? "selected" : ""}>Laki-laki</option>
         <option value="P" ${s.gender === "P" ? "selected" : ""}>Perempuan</option></select></div>
-    <div class="field"><label for="fRombel">Rombel *</label>
-      <select class="input" id="fRombel">${state.rombels.map((r) => `<option value="${r.id}" ${s.rombelId === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></div>
+    <div class="field"><label for="fRombel">${classLabel()} *</label>
+      <select class="input" id="fRombel">${state.rombels.map((r) => `<option value="${r.id}" ${s.rombelId === r.id ? "selected" : ""}>${esc(className(r))}</option>`).join("")}</select></div>
     <div class="field"><label for="fStatus">Status</label>
       <select class="input" id="fStatus">
         ${["aktif","cuti","pindah"].map((st) => `<option value="${st}" ${s.status === st ? "selected" : ""}>${st[0].toUpperCase() + st.slice(1)}</option>`).join("")}
       </select></div>
     <div class="field full"><strong>Data Orang Tua</strong>
-      <div class="meta">Relasi orang tua dengan siswa; ibu menjadi kontak utama sekolah.</div></div>
+      <div class="meta">Relasi orang tua dengan siswa; ibu menjadi kontak utama ${isBimbel() ? "bimbel" : "sekolah"}.</div></div>
     <div class="field"><label for="fAyahNama">Nama ayah *</label>
       <input class="input" id="fAyahNama" value="${esc(parentData(s).ayah.nama === "-" ? "" : parentData(s).ayah.nama)}" autocomplete="off">
       <span class="error">Nama ayah wajib diisi.</span></div>
@@ -770,6 +886,9 @@ function openStudentForm(existing) {
         mapel: Object.fromEntries(state.subjects.map((m) => [m.id, "Terus berlatih dan aktif bertanya pada pembelajaran " + m.name + "."])) };
       state.spp.unshift({ id: uid("spp"), studentId: id, semester: SPP_SEMESTER,
         total: sppFeeForRombelId(data.rombelId), dueDate: SPP_DUE_DATE, payments: [] });
+      if (!state.sppBimbel) state.sppBimbel = [];
+      state.sppBimbel.unshift({ id: uid("spp-bimbel"), studentId: id, semester: BIMBEL_MONTH,
+        total: BIMBEL_SPP_FEE[data.rombelId] || 550000, dueDate: BIMBEL_SPP_DUE, overdue: false, payments: [] });
       logActivity("Siswa baru terdaftar: " + name); toast("Siswa baru ditambahkan");
     }
     saveState(); closeModal(); render();
@@ -784,7 +903,15 @@ function openStudentDetail(s) {
     .sort((a, b) => b.v - a.v);
   const below = belowKKM(s.id);
   let financeHTML;
-  if (isNegeri()) {
+  if (isBimbel()) {
+    const bill = sppBimbelBillForStudent(s.id);
+    financeHTML = `<h3 class="section-title">SPP Bulanan — ${esc(BIMBEL_MONTH)}</h3>` + (bill
+      ? `<p style="margin-top:0">${statusPill(sppBimbelStatus(bill))}
+          <span class="meta">Program ${esc(className(rombelById(s.rombelId)))} · jatuh tempo ${esc(fmtDate(bill.dueDate))}</span></p>
+        <dl class="kv"><dt>Tagihan bulan ini</dt><dd>${rp(bill.total)}</dd>
+        <dt>Terbayar</dt><dd>${rp(sppPaid(bill))}</dd><dt>Sisa</dt><dd>${rp(sppRemaining(bill))}</dd></dl>`
+      : '<div class="empty"><strong>Tidak ada tagihan bulan ini</strong>Siswa tidak aktif.</div>');
+  } else if (isNegeri()) {
     financeHTML = `<h3 class="section-title">Pembiayaan</h3>
       <p style="color:var(--muted)">Sekolah negeri — tidak ada SPP siswa; operasional dibiayai Dana BOS (lihat menu Keuangan).</p>`;
   } else {
@@ -824,11 +951,11 @@ function openStudentDetail(s) {
     </div>`;
   openDrawer("Detail Siswa", `
     <h3 style="font-size:20px">${esc(s.name)}</h3>
-    <p style="margin:4px 0 0">${statusPill(s.status)} <span class="pill pill-blue">Rombel ${esc(rombelById(s.rombelId)?.name || "-")}</span></p>
+    <p style="margin:4px 0 0">${statusPill(s.status)} <span class="pill pill-blue">${isBimbel() ? "" : "Rombel "}${esc(className(rombelById(s.rombelId)))}</span></p>
     <dl class="kv">
       <dt>NISN</dt><dd>${esc(s.nisn)}</dd>
       <dt>Jenis kelamin</dt><dd>${s.gender === "L" ? "Laki-laki" : "Perempuan"}</dd>
-      <dt>Wali kelas</dt><dd>${esc(teacherById(rombelById(s.rombelId)?.waliId)?.name || "-")}</dd>
+      <dt>${mentorLabel()}</dt><dd>${esc(teacherById(rombelById(s.rombelId)?.waliId)?.name || "-")}</dd>
       <dt>Rata-rata nilai</dt><dd>${studentAvg(s.id)} / 100</dd>
       <dt>Mapel tertinggi</dt><dd>${sorted[0] ? esc(sorted[0].m.name) + " (" + sorted[0].v + ")" : "-"}</dd>
       <dt>Di bawah KKM</dt><dd>${below.length ? below.map((m) => esc(m.name)).join(", ") : "Tidak ada"}</dd>
@@ -855,50 +982,52 @@ function viewGuru() {
     (!teacherFilter.status || teacherStatus(t) === teacherFilter.status));
   return `
   <div class="toolbar">
-    <input class="input search" id="teacherSearch" type="search" placeholder="Cari nama / jabatan / mapel…" value="${esc(teacherFilter.q)}" aria-label="Cari guru atau tendik">
+    <input class="input search" id="teacherSearch" type="search" placeholder="Cari nama / jabatan / ${isBimbel() ? "materi" : "mapel"}…" value="${esc(teacherFilter.q)}" aria-label="Cari guru atau tendik">
     <select class="input" id="teacherStatusFilter" aria-label="Filter status kepegawaian">
       <option value="">Semua status kepegawaian</option>
       ${statuses.map((st) => `<option value="${esc(st)}" ${teacherFilter.status === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
     </select>
     <span class="spacer"></span>
     <button type="button" class="btn btn-outline" id="exportTeachersBtn">Unduh CSV</button>
-    <button type="button" class="btn btn-primary" id="addTeacherBtn">+ Tambah Guru/Tendik</button>
+    <button type="button" class="btn btn-primary" id="addTeacherBtn">+ Tambah ${isBimbel() ? "Tutor/Staf" : "Guru/Tendik"}</button>
   </div>
-  <p style="color:var(--muted);font-size:13px;margin-top:0">Status kepegawaian mengikuti mode <strong>${isNegeri() ? "Negeri (PNS / PPPK / Honorer)" : "Swasta (Tetap Yayasan / Guru Tidak Tetap)"}</strong> — ganti lewat toggle di menu samping.</p>
+  <p style="color:var(--muted);font-size:13px;margin-top:0">Status ${isBimbel() ? "tutor/staf" : "kepegawaian"} mengikuti mode <strong>${isNegeri() ? "Negeri (PNS / PPPK / Honorer)" : isSwasta() ? "Swasta (Tetap Yayasan / Guru Tidak Tetap)" : "Bimbel (Tutor Tetap / Paruh Waktu / Staf)"}</strong> — ganti lewat toggle di menu samping.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Nama</th><th>NIP (contoh)</th><th>Jabatan</th><th>Mata Pelajaran</th><th>Wali Rombel</th><th>Status Kepegawaian</th><th style="text-align:right">Aksi</th></tr></thead>
+    <thead><tr><th>Nama</th><th>${isBimbel() ? "ID Tutor/Staf" : "NIP (contoh)"}</th><th>Jabatan</th><th>${subjectLabel()}</th><th>${isBimbel() ? "Mentor Kelas" : "Wali Rombel"}</th><th>${isBimbel() ? "Status" : "Status Kepegawaian"}</th><th style="text-align:right">Aksi</th></tr></thead>
     <tbody>
     ${rows.length ? rows.map((t) => {
       const wali = state.rombels.find((r) => r.waliId === t.id);
       return `<tr>
       <td><div class="name">${esc(t.name)}</div></td>
       <td style="font-family:'JetBrains Mono',monospace;font-size:12px">${esc(t.nip)}</td>
-      <td>${esc(t.jabatan)}</td>
+      <td>${esc(teacherJabatan(t))}</td>
       <td>${t.mapelId ? esc(subjectById(t.mapelId)?.name || "-") : '<span style="color:var(--muted)">—</span>'}</td>
-      <td>${wali ? '<span class="pill pill-blue">' + esc(wali.name) + "</span>" : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${wali ? '<span class="pill pill-blue">' + esc(className(wali)) + "</span>" : '<span style="color:var(--muted)">—</span>'}</td>
       <td><span class="pill pill-gray">${esc(teacherStatus(t))}</span></td>
       <td><div class="row-actions">
         <button type="button" class="btn btn-outline btn-sm" data-delete-teacher="${t.id}">Hapus</button>
       </div></td></tr>`; }).join("")
       : '<tr><td colspan="7"><div class="empty"><strong>Tidak ada data yang cocok</strong>Coba ubah kata kunci atau filter.</div></td></tr>'}
     </tbody></table></div>
-  <p style="color:var(--muted);font-size:13px">Menampilkan ${rows.length} dari ${state.teachers.length} guru &amp; tendik.</p>`;
+  <p style="color:var(--muted);font-size:13px">Menampilkan ${rows.length} dari ${state.teachers.length} ${isBimbel() ? "tutor &amp; staf" : "guru &amp; tendik"}.</p>`;
 }
 function openTeacherForm() {
-  openModal("Tambah Guru / Tendik", `<form id="teacherForm" novalidate><div class="form-grid">
+  openModal(isBimbel() ? "Tambah Tutor / Staf" : "Tambah Guru / Tendik", `<form id="teacherForm" novalidate><div class="form-grid">
     <div class="field full"><label for="tName">Nama lengkap + gelar *</label>
       <input class="input" id="tName" autocomplete="off">
       <span class="error">Nama wajib diisi.</span></div>
     <div class="field"><label for="tJabatan">Jabatan *</label>
-      <input class="input" id="tJabatan" value="Guru" autocomplete="off">
+      <input class="input" id="tJabatan" value="${isBimbel() ? "Tutor" : "Guru"}" autocomplete="off">
       <span class="error">Jabatan wajib diisi.</span></div>
-    <div class="field"><label for="tMapel">Mata pelajaran (jika guru)</label>
-      <select class="input" id="tMapel"><option value="">— Bukan guru mapel —</option>
+    <div class="field"><label for="tMapel">${subjectLabel()} (jika ${isBimbel() ? "tutor" : "guru"})</label>
+      <select class="input" id="tMapel"><option value="">— Bukan ${isBimbel() ? "tutor materi" : "guru mapel"} —</option>
       ${state.subjects.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></div>
     <div class="field"><label for="tStatusNegeri">Status (mode Negeri)</label>
       <select class="input" id="tStatusNegeri"><option>PNS</option><option>PPPK</option><option>Honorer</option></select></div>
     <div class="field"><label for="tStatusSwasta">Status (mode Swasta)</label>
       <select class="input" id="tStatusSwasta"><option>Tetap Yayasan</option><option>Guru Tidak Tetap</option></select></div>
+    <div class="field"><label for="tStatusBimbel">Status (mode Bimbel)</label>
+      <select class="input" id="tStatusBimbel"><option>Tutor Tetap</option><option>Tutor Paruh Waktu</option><option>Staf Tetap</option><option>Staf Paruh Waktu</option></select></div>
   </div>
   <div class="form-actions"><button type="button" class="btn btn-outline" data-close-modal>Batal</button>
   <button type="submit" class="btn btn-primary">Simpan</button></div></form>`);
@@ -910,22 +1039,24 @@ function openTeacherForm() {
     mark("tName", name.length >= 3); mark("tJabatan", jabatan.length >= 2);
     if (!valid) return;
     const newTeacherId = uid("guru");
-    state.teachers.push({ id: newTeacherId, name, jabatan, mapelId: $("#tMapel").value,
+    state.teachers.push({ id: newTeacherId, name, jabatan, jabatanBimbel: jabatan, mapelId: $("#tMapel").value,
       nip: "19" + String(80 + Math.floor(Math.random() * 20)) + "0101 202401 1 0" + String(10 + state.teachers.length),
-      statusNegeri: $("#tStatusNegeri").value, statusSwasta: $("#tStatusSwasta").value });
+      statusNegeri: $("#tStatusNegeri").value, statusSwasta: $("#tStatusSwasta").value,
+      statusBimbel: $("#tStatusBimbel").value });
     if (!state.payroll) state.payroll = [];
     state.payroll.push({ teacherId: newTeacherId,
       swasta: { gajiPokok: 3000000, tunjangan: 400000, potongan: 120000, status: "belum", paidDate: "" },
-      negeri: { gajiPokok: 1800000, tunjangan: 250000, potongan: 50000, status: "belum", paidDate: "" } });
-    logActivity("Guru/tendik baru ditambahkan: " + name);
-    saveState(); closeModal(); render(); toast("Guru/tendik ditambahkan");
+      negeri: { gajiPokok: 1800000, tunjangan: 250000, potongan: 50000, status: "belum", paidDate: "" },
+      bimbel: { gajiPokok: 900000, tunjangan: 100000, potongan: 50000, status: "belum", paidDate: "" } });
+    logActivity((isBimbel() ? "Tutor/staf" : "Guru/tendik") + " baru ditambahkan: " + name);
+    saveState(); closeModal(); render(); toast((isBimbel() ? "Tutor/staf" : "Guru/tendik") + " ditambahkan");
   });
 }
 
 /* ---------- Rombel & Mapel ---------- */
 function viewRombel() {
   return `
-  <h2 class="section-title">Rombongan Belajar (Rombel)</h2>
+  <h2 class="section-title">${isBimbel() ? "Kelas Program Bimbel" : "Rombongan Belajar (Rombel)"}</h2>
   <section class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
   ${state.rombels.map((r) => {
     const members = state.students.filter((s) => s.rombelId === r.id && s.status === "aktif");
@@ -934,8 +1065,8 @@ function viewRombel() {
     const recs = Object.entries(state.attendance).filter(([k]) => k.endsWith("|" + r.id)).map(([, v]) => v);
     return `<article class="card class-card">
       <div class="head"><div>
-        <h3><span class="class-dot" style="background:${r.color};display:inline-block;margin-right:8px"></span>Rombel ${esc(r.name)}</h3>
-        <p class="sub" style="margin:4px 0 0">Wali kelas: ${esc(teacherById(r.waliId)?.name || "-")} · ${esc(r.room)}</p></div>
+        <h3><span class="class-dot" style="background:${r.color};display:inline-block;margin-right:8px"></span>${isBimbel() ? "" : "Rombel "}${esc(className(r))}</h3>
+        <p class="sub" style="margin:4px 0 0">${mentorLabel()}: ${esc(teacherById(r.waliId)?.name || "-")} · ${isBimbel() ? "Ruang Belajar" : esc(r.room)}</p></div>
         <span class="pill pill-blue">${members.length}/${r.capacity} siswa</span></div>
       <div class="stat-row">
         <div class="stat"><strong>${members.filter((s) => s.gender === "L").length} L · ${members.filter((s) => s.gender === "P").length} P</strong><span>komposisi</span></div>
@@ -951,9 +1082,9 @@ function viewRombel() {
     </article>`;
   }).join("")}
   </section>
-  <h2 class="section-title">Mata Pelajaran</h2>
+  <h2 class="section-title">${isBimbel() ? "Materi Program" : "Mata Pelajaran"}</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Mata Pelajaran</th><th>Guru Pengampu</th><th>KKM</th><th>Rata-rata Nilai Sekolah</th><th>Siswa di Bawah KKM</th></tr></thead>
+    <thead><tr><th>${subjectLabel()}</th><th>${isBimbel() ? "Tutor Pengampu" : "Guru Pengampu"}</th><th>${isBimbel() ? "Target" : "KKM"}</th><th>Rata-rata Nilai ${isBimbel() ? "Bimbel" : "Sekolah"}</th><th>Siswa di Bawah KKM</th></tr></thead>
     <tbody>
     ${state.subjects.map((m) => {
       const vals = activeStudents().map((s) => (state.grades[s.id] || {})[m.id]).filter((v) => typeof v === "number");
@@ -975,20 +1106,20 @@ function viewJadwal() {
   const di = todayDayIndex();
   return `
   <div class="toolbar">
-    <label for="jadwalRombel" style="font-weight:600;color:var(--navy)">Rombel</label>
+    <label for="jadwalRombel" style="font-weight:600;color:var(--navy)">${classLabel()}</label>
     <select class="input" id="jadwalRombel">
-      ${state.rombels.map((r) => `<option value="${r.id}" ${jadwalSel.rombelId === r.id ? "selected" : ""}>${esc(r.name)} — Wali: ${esc(teacherById(r.waliId)?.name || "-")}</option>`).join("")}
+      ${state.rombels.map((r) => `<option value="${r.id}" ${jadwalSel.rombelId === r.id ? "selected" : ""}>${esc(className(r))} — ${mentorLabel()}: ${esc(teacherById(r.waliId)?.name || "-")}</option>`).join("")}
     </select>
     <span style="color:var(--muted);font-size:13px">Senin–Jumat · jam ke-1 s.d. ke-8</span>
   </div>
-  <div class="timetable timetable5" role="table" aria-label="Jadwal pelajaran rombel">
+  <div class="timetable timetable5" role="table" aria-label="${isBimbel() ? "Jadwal kelas program" : "Jadwal pelajaran rombel"}">
   ${DAYS.map((day, d) => `<section class="day-col ${d === di ? "today-col" : ""}">
       <h3>${day}${d === di ? ' <span class="pill pill-blue">Hari ini</span>' : ""}</h3>
       ${entries.filter((e) => e.day === d).sort((a, b) => a.slot - b.slot).map((e) => {
         const m = e.mapelId ? subjectById(e.mapelId) : null;
         return `<div class="session">
           <div class="slot-time">Jam ke-${e.slot + 1} · ${SLOTS[e.slot][0]}–${SLOTS[e.slot][1]}</div>
-          <div class="title">${esc(m ? m.name : e.label)}</div>
+          <div class="title">${esc(m ? m.name : isBimbel() ? (e.label === "Upacara Bendera" ? "Pembukaan & Motivasi" : "Tryout / Pengayaan") : e.label)}</div>
           ${m ? '<div class="meta">' + esc(teacherById(m.teacherId)?.name || "-") + "</div>" : ""}
         </div>`;
       }).join("")}
@@ -1003,7 +1134,7 @@ let teacherAttSel = { date: "" };
 function absensiTabsHTML() {
   return `<div class="tabs" role="tablist" aria-label="Jenis absensi">
     <button type="button" role="tab" aria-selected="${attTab === "siswa"}" class="${attTab === "siswa" ? "active" : ""}" data-att-tab="siswa">Absensi Siswa</button>
-    <button type="button" role="tab" aria-selected="${attTab === "guru"}" class="${attTab === "guru" ? "active" : ""}" data-att-tab="guru">Absensi Guru</button>
+    <button type="button" role="tab" aria-selected="${attTab === "guru"}" class="${attTab === "guru" ? "active" : ""}" data-att-tab="guru">Absensi ${isBimbel() ? "Tutor" : "Guru"}</button>
   </div>`;
 }
 function viewAbsensi() { return absensiTabsHTML() + (attTab === "guru" ? viewAbsensiGuru() : viewAbsensiSiswa()); }
@@ -1024,22 +1155,22 @@ function viewAbsensiGuru() {
   });
   return `
   <div class="toolbar">
-    <input class="input" id="teacherAttDate" type="date" value="${teacherAttSel.date}" aria-label="Tanggal absensi guru">
-    <span style="color:var(--muted);font-size:13px">Kehadiran guru &amp; tendik — ${esc(fmtDate(teacherAttSel.date))}</span>
+    <input class="input" id="teacherAttDate" type="date" value="${teacherAttSel.date}" aria-label="Tanggal absensi ${isBimbel() ? "tutor" : "guru"}">
+    <span style="color:var(--muted);font-size:13px">Kehadiran ${isBimbel() ? "tutor &amp; staf" : "guru &amp; tendik"} — ${esc(fmtDate(teacherAttSel.date))}</span>
     <span class="spacer"></span>
     <button type="button" class="btn btn-outline" id="teacherAttAllPresent">Semua Hadir</button>
-    <button type="button" class="btn btn-primary" id="teacherAttSave">Simpan Absensi Guru</button>
+    <button type="button" class="btn btn-primary" id="teacherAttSave">Simpan Absensi ${isBimbel() ? "Tutor" : "Guru"}</button>
   </div>
   <section class="grid kpi-grid" style="margin-bottom:18px">
     ${ATT_STATUSES.map((st) => `<div class="card"><div class="kpi-label">${st}</div><div class="kpi-value">${counts[st]}</div>
-      <div class="kpi-note">dari ${state.teachers.length} guru &amp; tendik</div></div>`).join("")}
+      <div class="kpi-note">dari ${state.teachers.length} ${isBimbel() ? "tutor &amp; staf" : "guru &amp; tendik"}</div></div>`).join("")}
   </section>
   <div class="table-wrap"><table>
-    <thead><tr><th>Guru / Tendik</th><th>Jabatan</th><th>Jam Masuk</th><th style="text-align:right">Status Kehadiran</th></tr></thead>
+    <thead><tr><th>${isBimbel() ? "Tutor / Staf" : "Guru / Tendik"}</th><th>Jabatan</th><th>Jam Masuk</th><th style="text-align:right">Status Kehadiran</th></tr></thead>
     <tbody>
     ${state.teachers.map((g) => { const r = rec[g.id] || {}; return `<tr>
       <td><div class="name">${esc(g.name)}</div><div class="meta">${esc(teacherStatus(g))}${g.mapelId ? " · " + esc(subjectById(g.mapelId)?.name || "") : ""}</div></td>
-      <td>${esc(g.jabatan)}</td>
+      <td>${esc(teacherJabatan(g))}</td>
       <td><input class="input" style="width:110px" type="time" value="${esc((r.jamMasuk || "").replace(".", ":"))}"
         data-teacher-jam="${g.id}" aria-label="Jam masuk ${esc(g.name)}" ${r.status === "hadir" ? "" : "disabled"}></td>
       <td style="text-align:right"><div class="seg" role="group" aria-label="Status ${esc(g.name)}">
@@ -1047,11 +1178,11 @@ function viewAbsensiGuru() {
           class="${r.status === st ? "on-" + st : ""}" aria-pressed="${r.status === st}">${st[0].toUpperCase() + st.slice(1)}</button>`).join("")}
       </div></td></tr>`; }).join("")}
     </tbody></table></div>
-  <h2 class="section-title">Rekap Kehadiran Guru — ${esc(MONTHS[Number(month.slice(5)) - 1])} ${esc(month.slice(0, 4))}</h2>
+  <h2 class="section-title">Rekap Kehadiran ${isBimbel() ? "Tutor" : "Guru"} — ${esc(MONTHS[Number(month.slice(5)) - 1])} ${esc(month.slice(0, 4))}</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Guru / Tendik</th><th>Hadir</th><th>Hari Tercatat</th><th>% Kehadiran</th></tr></thead>
+    <thead><tr><th>${isBimbel() ? "Tutor / Staf" : "Guru / Tendik"}</th><th>Hadir</th><th>Hari Tercatat</th><th>% Kehadiran</th></tr></thead>
     <tbody>${rekap.map(({ g, hadir, total, pct }) => `<tr>
-      <td><div class="name">${esc(g.name)}</div><div class="meta">${esc(g.jabatan)}</div></td>
+      <td><div class="name">${esc(g.name)}</div><div class="meta">${esc(teacherJabatan(g))}</div></td>
       <td>${hadir}</td><td>${total}</td><td><strong>${pct}%</strong>
       <div class="progress" style="min-width:120px"><div style="width:${pct}%"></div></div></td></tr>`).join("")}
     </tbody></table></div>`;
@@ -1073,8 +1204,8 @@ function viewAbsensiSiswa() {
   });
   return `
   <div class="toolbar">
-    <select class="input" id="attRombel" aria-label="Pilih rombel">
-      ${state.rombels.map((r) => `<option value="${r.id}" ${attSel.rombelId === r.id ? "selected" : ""}>Rombel ${esc(r.name)}</option>`).join("")}
+    <select class="input" id="attRombel" aria-label="Pilih ${classLabelLower()}">
+      ${state.rombels.map((r) => `<option value="${r.id}" ${attSel.rombelId === r.id ? "selected" : ""}>${isBimbel() ? "" : "Rombel "}${esc(className(r))}</option>`).join("")}
     </select>
     <input class="input" id="attDate" type="date" value="${attSel.date}" aria-label="Tanggal absensi">
     <span class="spacer"></span>
@@ -1083,10 +1214,10 @@ function viewAbsensiSiswa() {
   </div>
   <section class="grid kpi-grid" style="margin-bottom:18px">
     ${ATT_STATUSES.map((st) => `<div class="card"><div class="kpi-label">${st}</div><div class="kpi-value">${counts[st]}</div>
-      <div class="kpi-note">dari ${students.length} siswa aktif rombel ${esc(rombelById(attSel.rombelId)?.name || "")}</div></div>`).join("")}
+      <div class="kpi-note">dari ${students.length} siswa aktif ${classLabelLower()} ${esc(className(rombelById(attSel.rombelId)))}</div></div>`).join("")}
   </section>
   <div class="table-wrap"><table>
-    <thead><tr><th>Siswa</th><th>NISN</th><th style="text-align:right">Status Kehadiran — ${esc(fmtDate(attSel.date))}</th></tr></thead>
+    <thead><tr><th>Siswa</th><th>${isBimbel() ? "ID Siswa" : "NISN"}</th><th style="text-align:right">Status Kehadiran — ${esc(fmtDate(attSel.date))}</th></tr></thead>
     <tbody>
     ${students.length ? students.map((s) => `<tr>
       <td><div class="name">${esc(s.name)}</div><div class="meta">Orang tua: ${esc(parentData(s).ibu.nama)} · ${esc(parentData(s).ibu.telepon)}</div></td>
@@ -1095,14 +1226,14 @@ function viewAbsensiSiswa() {
         ${ATT_STATUSES.map((st) => `<button type="button" data-att-student="${s.id}" data-att-status="${st}"
           class="${rec[s.id] === st ? "on-" + st : ""}" aria-pressed="${rec[s.id] === st}">${st[0].toUpperCase() + st.slice(1)}</button>`).join("")}
       </div></td></tr>`).join("")
-      : '<tr><td colspan="3"><div class="empty"><strong>Tidak ada siswa aktif di rombel ini</strong></div></td></tr>'}
+      : '<tr><td colspan="3"><div class="empty"><strong>Tidak ada siswa aktif di ' + classLabelLower() + ' ini</strong></div></td></tr>'}
     </tbody></table></div>
   <p style="color:var(--muted);font-size:13px">${marked} dari ${students.length} siswa sudah ditandai. Klik status untuk mengubah, lalu tekan Simpan Absensi.</p>
-  <h2 class="section-title">Rekap Kehadiran per Rombel — ${esc(fmtDate(attSel.date))}</h2>
+  <h2 class="section-title">Rekap Kehadiran per ${classLabel()} — ${esc(fmtDate(attSel.date))}</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Rombel</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>% Hadir</th></tr></thead>
+    <thead><tr><th>${classLabel()}</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>% Hadir</th></tr></thead>
     <tbody>${rekap.map(({ r, c, pct }) => `<tr>
-      <td><div class="name">${esc(r.name)}</div></td><td>${c.hadir}</td><td>${c.izin}</td><td>${c.sakit}</td><td>${c.alpa}</td>
+      <td><div class="name">${esc(className(r))}</div></td><td>${c.hadir}</td><td>${c.izin}</td><td>${c.sakit}</td><td>${c.alpa}</td>
       <td><strong>${pct}%</strong></td></tr>`).join("")}</tbody></table></div>`;
 }
 
@@ -1121,14 +1252,14 @@ function viewNilai() {
   const ranking = [...students].sort((a, b) => studentAvg(b.id) - studentAvg(a.id));
   return `
   <div class="toolbar">
-    <select class="input" id="nilaiRombel" aria-label="Pilih rombel">
-      ${state.rombels.map((r) => `<option value="${r.id}" ${nilaiSel.rombelId === r.id ? "selected" : ""}>Rombel ${esc(r.name)}</option>`).join("")}
+    <select class="input" id="nilaiRombel" aria-label="Pilih ${classLabelLower()}">
+      ${state.rombels.map((r) => `<option value="${r.id}" ${nilaiSel.rombelId === r.id ? "selected" : ""}>${isBimbel() ? "" : "Rombel "}${esc(className(r))}</option>`).join("")}
     </select>
-    <select class="input" id="nilaiMapel" aria-label="Pilih mata pelajaran">
+    <select class="input" id="nilaiMapel" aria-label="Pilih ${isBimbel() ? "materi" : "mata pelajaran"}">
       ${state.subjects.map((m) => `<option value="${m.id}" ${nilaiSel.mapelId === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}
     </select>
-    <label style="font-size:13px;color:var(--muted)">Guru pengampu
-      <select class="input" id="nilaiGuru" aria-label="Pilih guru pengampu penginput nilai">
+    <label style="font-size:13px;color:var(--muted)">${isBimbel() ? "Tutor" : "Guru"} pengampu
+      <select class="input" id="nilaiGuru" aria-label="Pilih ${isBimbel() ? "tutor" : "guru"} pengampu penginput nilai">
       ${state.teachers.filter((g) => g.mapelId).map((g) => `<option value="${g.id}" ${nilaiSel.teacherId === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}
       </select></label>
     <span style="color:var(--muted);font-size:13px">Diinput oleh: <strong>${esc(teacherById(nilaiSel.teacherId)?.name || "-")}</strong> · KKM ${mapel.kkm}</span>
@@ -1140,9 +1271,9 @@ function viewNilai() {
     <div class="card"><div class="kpi-label">Rata-rata Kelas — ${esc(mapel.name)}</div><div class="kpi-value">${avg}</div>
       <div class="kpi-note">${students.length} siswa aktif</div></div>
     <div class="card"><div class="kpi-label">Di Bawah KKM (${mapel.kkm})</div><div class="kpi-value">${belowCount}</div>
-      <div class="kpi-note">perlu remedial / pendampingan</div></div>
+      <div class="kpi-note">${isBimbel() ? "perlu pengayaan / pendampingan" : "perlu remedial / pendampingan"}</div></div>
     <div class="card"><div class="kpi-label">Nilai Tertinggi</div><div class="kpi-value">${vals.length ? Math.max(...vals) : 0}</div>
-      <div class="kpi-note">pada mapel ini</div></div>
+      <div class="kpi-note">pada ${isBimbel() ? "materi" : "mapel"} ini</div></div>
   </section>
   <div class="grid two-col">
     <div class="table-wrap"><table>
@@ -1157,20 +1288,20 @@ function viewNilai() {
           data-grade-student="${s.id}" aria-label="Nilai ${esc(mapel.name)} ${esc(s.name)}"></td>
         <td><strong>${typeof v === "number" ? predikat(v) : "-"}</strong></td>
         <td>${below ? '<span class="pill pill-red">Di bawah KKM</span>' : '<span class="pill pill-green">Tuntas</span>'}</td>
-        <td style="text-align:right"><button type="button" class="btn btn-outline btn-sm" data-rapor-student="${s.id}">Rapor Ringkas</button></td></tr>`;
+        <td style="text-align:right"><button type="button" class="btn btn-outline btn-sm" data-rapor-student="${s.id}">${isBimbel() ? "Laporan Hasil Belajar" : "Rapor Ringkas"}</button></td></tr>`;
       }).join("") : '<tr><td colspan="5"><div class="empty"><strong>Tidak ada siswa aktif</strong></div></td></tr>'}
       </tbody></table></div>
-    <div class="card"><h3>Peringkat Rombel ${esc(rombelById(nilaiSel.rombelId)?.name || "")}</h3>
-      <p class="sub">Berdasarkan rata-rata seluruh mata pelajaran</p>
+    <div class="card"><h3>Peringkat ${isBimbel() ? "Kelas" : "Rombel"} ${esc(className(rombelById(nilaiSel.rombelId)))}</h3>
+      <p class="sub">Berdasarkan rata-rata seluruh ${isBimbel() ? "materi" : "mata pelajaran"}</p>
       <div class="list">${ranking.map((s, i) => `<div class="list-item">
         <span class="rank-badge">${i + 1}</span>
         <div class="grow"><div class="title">${esc(s.name)}</div>
-        <div class="meta">${belowKKM(s.id).length ? belowKKM(s.id).length + " mapel di bawah KKM" : "Semua mapel tuntas"}</div></div>
+        <div class="meta">${belowKKM(s.id).length ? belowKKM(s.id).length + " " + (isBimbel() ? "materi di bawah target" : "mapel di bawah KKM") : (isBimbel() ? "Semua materi tuntas" : "Semua mapel tuntas")}</div></div>
         <strong style="font-family:'Space Grotesk',sans-serif;font-size:17px;color:var(--navy)">${studentAvg(s.id)}</strong>
       </div>`).join("")}</div></div>
   </div>
-  <p style="color:var(--muted);font-size:13px">Nilai ${esc(mapel.name)} diinput oleh guru pengampu <strong>${esc(teacherById(nilaiSel.teacherId)?.name || "-")}</strong>.
-  Ubah nilai langsung pada kolom, lalu tekan <strong>Simpan Nilai</strong>. Baris merah = di bawah KKM ${mapel.kkm}.</p>`;
+  <p style="color:var(--muted);font-size:13px">Nilai ${esc(mapel.name)} diinput oleh ${isBimbel() ? "tutor" : "guru"} pengampu <strong>${esc(teacherById(nilaiSel.teacherId)?.name || "-")}</strong>.
+  Ubah nilai langsung pada kolom, lalu tekan <strong>Simpan Nilai</strong>. Baris merah = di bawah ${isBimbel() ? "target" : "KKM"} ${mapel.kkm}.</p>`;
 }
 function raporNotesFor(s) {
   if (!state.raporNotes) state.raporNotes = {};
@@ -1201,7 +1332,7 @@ function raporSectionsHTML(s, editable) {
     return `<tr><td>${esc(m.name)}</td><td>${esc(teacherById(m.teacherId)?.name || "-")}</td>
       <td><strong>${v != null ? v : "-"}</strong></td>
       <td>${typeof v === "number" ? predikat(v) : "-"}</td><td>${m.kkm}</td>
-      <td>${typeof v === "number" ? (v < m.kkm ? "Belum tuntas — remedial" : "Tuntas") : "-"}</td></tr>`;
+      <td>${typeof v === "number" ? (v < m.kkm ? (isBimbel() ? "Belum tuntas — pengayaan" : "Belum tuntas — remedial") : "Tuntas") : "-"}</td></tr>`;
   }).join("");
   const mapelNotes = state.subjects.map((m) => editable
     ? `<div class="field" style="margin:10px 0"><label for="note-${m.id}">Catatan ${esc(m.name)} — ${esc(teacherById(m.teacherId)?.name || "-")}</label>
@@ -1210,54 +1341,54 @@ function raporSectionsHTML(s, editable) {
   return `
     <div class="rapor-meta">
       <div>Nama Siswa: <strong>${esc(s.name)}</strong> · NISN: ${esc(s.nisn)}</div>
-      <div>Rombel: ${esc(rombelById(s.rombelId)?.name || "-")} · Semester/Tahun Ajaran: ${esc(SPP_SEMESTER)}</div>
-      <div>Wali Kelas: ${esc(wali?.name || "-")} · Orang Tua/Wali: ${esc(parentData(s).ibu.nama)}</div>
+      <div>${classLabel()}: ${esc(className(rombelById(s.rombelId)))} · ${isBimbel() ? "Periode" : "Semester/Tahun Ajaran"}: ${esc(SPP_SEMESTER)}</div>
+      <div>${mentorLabel()}: ${esc(wali?.name || "-")} · Orang Tua/Wali: ${esc(parentData(s).ibu.nama)}</div>
     </div>
-    <h3 style="margin:16px 0 8px">Nilai per Mata Pelajaran</h3>
+    <h3 style="margin:16px 0 8px">Nilai per ${subjectLabel()}</h3>
     <div class="table-wrap"><table>
-      <thead><tr><th>Mata Pelajaran</th><th>Guru Pengampu</th><th>Nilai</th><th>Predikat</th><th>KKM</th><th>Keterangan</th></tr></thead>
+      <thead><tr><th>${subjectLabel()}</th><th>${isBimbel() ? "Tutor" : "Guru"} Pengampu</th><th>Nilai</th><th>Predikat</th><th>${isBimbel() ? "Target" : "KKM"}</th><th>Keterangan</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <h3 style="margin:18px 0 8px">Rangkuman</h3>
     <dl class="kv">
       <dt>Rata-rata nilai</dt><dd>${sum.avg} / 100</dd>
-      <dt>Peringkat rombel</dt><dd>${sum.rank} dari ${sum.peerCount} siswa aktif</dd>
-      <dt>Mapel terkuat</dt><dd>${sum.strongest ? esc(sum.strongest.m.name) + " (" + sum.strongest.v + ")" : "-"}</dd>
+      <dt>Peringkat ${classLabelLower()}</dt><dd>${sum.rank} dari ${sum.peerCount} siswa aktif</dd>
+      <dt>${isBimbel() ? "Materi" : "Mapel"} terkuat</dt><dd>${sum.strongest ? esc(sum.strongest.m.name) + " (" + sum.strongest.v + ")" : "-"}</dd>
       <dt>Perlu ditingkatkan</dt><dd>${sum.weakest ? esc(sum.weakest.m.name) + " (" + sum.weakest.v + ")" : "-"}</dd>
-      <dt>Kehadiran semester</dt><dd>Hadir ${sum.att.hadir} · Sakit ${sum.att.sakit} · Izin ${sum.att.izin} · Alpa ${sum.att.alpa} (${sum.attPct}% hadir dari ${sum.attTotal} hari tercatat)</dd>
+      <dt>Kehadiran ${isBimbel() ? "periode ini" : "semester"}</dt><dd>Hadir ${sum.att.hadir} · Sakit ${sum.att.sakit} · Izin ${sum.att.izin} · Alpa ${sum.att.alpa} (${sum.attPct}% hadir dari ${sum.attTotal} hari tercatat)</dd>
       <dt>Ekstrakurikuler</dt><dd>${esc(s.ekskul || "-")}</dd>
       <dt>Prestasi</dt><dd>${esc(s.prestasi || "-")}</dd>
     </dl>
-    <h3 style="margin:18px 0 8px">Catatan Guru</h3>
+    <h3 style="margin:18px 0 8px">Catatan ${isBimbel() ? "Tutor" : "Guru"}</h3>
     ${editable
-      ? `<div class="field"><label for="noteWali">Catatan Wali Kelas — ${esc(wali?.name || "-")}</label>
+      ? `<div class="field"><label for="noteWali">Catatan ${mentorLabel()} — ${esc(wali?.name || "-")}</label>
          <textarea class="input note-area" id="noteWali">${esc(notes.wali || "")}</textarea></div>${mapelNotes}`
-      : `<div class="rapor-note"><strong>Catatan Wali Kelas</strong> <span class="meta">(${esc(wali?.name || "-")})</span><br>${esc(notes.wali || "-")}</div>${mapelNotes}`}
+      : `<div class="rapor-note"><strong>Catatan ${mentorLabel()}</strong> <span class="meta">(${esc(wali?.name || "-")})</span><br>${esc(notes.wali || "-")}</div>${mapelNotes}`}
     ${editable ? "" : `<div class="sign">
       <div>Orang Tua / Wali<br><br><br>( ${esc(parentData(s).ibu.nama)} )</div>
-      <div>Wali Kelas<br><br><br>( ${esc(wali?.name || "-")} )</div>
-      <div>Kepala Sekolah<br><br><br>( ${esc(state.teachers.find((x) => x.jabatan === "Kepala Sekolah")?.name || "-")} )</div>
+      <div>${mentorLabel()}<br><br><br>( ${esc(wali?.name || "-")} )</div>
+      <div>${headLabel()}<br><br><br>( ${esc(state.teachers[0]?.name || "-")} )</div>
     </div>`}`;
 }
 function raporHTML(s) {
-  return `<h1>${esc(schoolName())}</h1><h2>Laporan Hasil Belajar (Rapor Siswa) — ${esc(SPP_SEMESTER)} — DEMO</h2>` +
+  return `<h1>${esc(schoolName())}</h1><h2>${isBimbel() ? "Laporan Hasil Belajar Siswa" : "Laporan Hasil Belajar (Rapor Siswa)"} — ${esc(SPP_SEMESTER)} — DEMO</h2>` +
     raporSectionsHTML(s, false);
 }
 function openRapor(s) {
-  openDrawer("Rapor Siswa", `
+  openDrawer(isBimbel() ? "Laporan Hasil Belajar" : "Rapor Siswa", `
     <h3 style="text-align:center">${esc(schoolName())}</h3>
     <p style="text-align:center;margin:4px 0 12px"><strong>Laporan Hasil Belajar — ${esc(SPP_SEMESTER)}</strong></p>
     ${raporSectionsHTML(s, true)}
     <div class="form-actions">
       <button type="button" class="btn btn-outline" data-close-drawer>Tutup</button>
       <button type="button" class="btn btn-outline" id="saveRaporNotesBtn">Simpan Catatan</button>
-      <button type="button" class="btn btn-primary" id="printRaporBtn">Cetak Rapor</button>
+      <button type="button" class="btn btn-primary" id="printRaporBtn">${isBimbel() ? "Cetak Laporan" : "Cetak Rapor"}</button>
     </div>`);
   $("#saveRaporNotesBtn").addEventListener("click", () => {
     const notes = raporNotesFor(s);
     notes.wali = $("#noteWali").value.trim();
     $$("[data-mapel-note]").forEach((ta) => { notes.mapel[ta.dataset.mapelNote] = ta.value.trim(); });
-    logActivity("Catatan rapor " + s.name + " diperbarui");
-    saveState(); toast("Catatan rapor tersimpan");
+    logActivity("Catatan " + (isBimbel() ? "hasil belajar" : "rapor") + " " + s.name + " diperbarui");
+    saveState(); toast("Catatan " + (isBimbel() ? "hasil belajar" : "rapor") + " tersimpan");
   });
   $("#printRaporBtn").addEventListener("click", () => {
     const notes = raporNotesFor(s);
@@ -1281,8 +1412,8 @@ function viewPPDB() {
     (!ppdbFilter.jalur || (isNegeri() ? p.jalur : p.gelombang) === ppdbFilter.jalur));
   return `
   <section class="grid kpi-grid" style="margin-bottom:18px">
-    <div class="card"><div class="kpi-label">Kuota Kursi</div><div class="kpi-value">${stats.kuota}</div>
-      <div class="kpi-note">kelas X tahun ajaran baru</div></div>
+    <div class="card"><div class="kpi-label">${isBimbel() ? "Kuota Kelas" : "Kuota Kursi"}</div><div class="kpi-value">${stats.kuota}</div>
+      <div class="kpi-note">${isBimbel() ? "seluruh kelas program" : "kelas X tahun ajaran baru"}</div></div>
     <div class="card"><div class="kpi-label">Total Pendaftar</div><div class="kpi-value">${stats.total}</div>
       <div class="kpi-note">${state.ppdb.filter((p) => p.status === "verifikasi").length} menunggu verifikasi berkas</div></div>
     <div class="card"><div class="kpi-label">Diterima</div><div class="kpi-value">${stats.diterima}</div>
@@ -1293,7 +1424,7 @@ function viewPPDB() {
       <div class="kpi-note">${state.ppdb.filter((p) => p.status === "ditolak").length} ditolak</div></div>
   </section>
   <div class="toolbar">
-    <select class="input" id="ppdbStatusFilter" aria-label="Filter status PPDB">
+    <select class="input" id="ppdbStatusFilter" aria-label="Filter status pendaftaran">
       <option value="">Semua status</option>
       ${["terdaftar","verifikasi","diterima","cadangan","ditolak"].map((st) =>
         `<option value="${st}" ${ppdbFilter.status === st ? "selected" : ""}>${st[0].toUpperCase() + st.slice(1)}</option>`).join("")}
@@ -1304,19 +1435,21 @@ function viewPPDB() {
     </select>
     <span style="color:var(--muted);font-size:13px">${isNegeri()
       ? "Mode Negeri: jalur zonasi / prestasi / afirmasi / perpindahan orang tua."
-      : "Mode Swasta: gelombang pendaftaran + status biaya pendaftaran."}</span>
+      : isSwasta() ? "Mode Swasta: gelombang pendaftaran + status biaya pendaftaran."
+      : "Mode Bimbel: gelombang, promo & status biaya pendaftaran siswa baru."}</span>
     <span class="spacer"></span>
     <button type="button" class="btn btn-primary" id="addPpdbBtn">+ Tambah Pendaftar</button>
   </div>
   <div class="table-wrap"><table>
     <thead><tr><th>Calon Siswa</th><th>Asal Sekolah</th><th>${isNegeri() ? "Jalur" : "Gelombang"}</th>
-      <th>${isNegeri() ? "Nilai / Jarak" : "Nilai / Biaya Pendaftaran"}</th><th>Tanggal Daftar</th><th>Status</th><th style="text-align:right">Ubah Status</th></tr></thead>
+      <th>${isNegeri() ? "Nilai / Jarak" : isBimbel() ? "Tes Penempatan / Promo / Biaya" : "Nilai / Biaya Pendaftaran"}</th><th>Tanggal Daftar</th><th>Status</th><th style="text-align:right">Ubah Status</th></tr></thead>
     <tbody>
     ${rows.length ? rows.map((p) => `<tr>
       <td><div class="name">${esc(p.name)}</div></td>
       <td>${esc(p.asal)}</td>
       <td><span class="pill pill-blue">${esc(isNegeri() ? p.jalur : p.gelombang)}</span></td>
       <td>${isNegeri() ? "Nilai " + p.nilai + " · " + esc(p.jarak)
+        : isBimbel() ? "Tes " + p.nilai + " · " + esc(p.promo || "-") + " · " + (p.feeStatus === "lunas" ? "Biaya lunas" : "Biaya belum lunas")
         : "Nilai " + p.nilai + " · " + (p.feeStatus === "lunas" ? "Biaya lunas" : "Biaya belum lunas")}</td>
       <td>${esc(fmtDate(p.date))}</td>
       <td>${statusPill(p.status)}</td>
@@ -1326,17 +1459,17 @@ function viewPPDB() {
       </select></td></tr>`).join("")
       : '<tr><td colspan="7"><div class="empty"><strong>Tidak ada pendaftar yang cocok</strong>Coba ubah filter.</div></td></tr>'}
     </tbody></table></div>
-  <p style="color:var(--muted);font-size:13px">Diterima ${stats.diterima} dari kuota ${stats.kuota} kursi (${stats.pct}%).</p>`;
+  <p style="color:var(--muted);font-size:13px">Diterima ${stats.diterima} dari kuota ${stats.kuota} ${isBimbel() ? "kursi kelas program" : "kursi"} (${stats.pct}%).</p>`;
 }
 function openPpdbForm() {
-  openModal("Tambah Pendaftar PPDB", `<form id="ppdbForm" novalidate><div class="form-grid">
+  openModal(isBimbel() ? "Tambah Pendaftar Siswa Baru" : "Tambah Pendaftar PPDB", `<form id="ppdbForm" novalidate><div class="form-grid">
     <div class="field full"><label for="ppName">Nama calon siswa *</label>
       <input class="input" id="ppName" autocomplete="off">
       <span class="error">Nama wajib diisi.</span></div>
     <div class="field"><label for="ppAsal">Asal sekolah *</label>
       <input class="input" id="ppAsal" placeholder="cth. SMP Contoh Nusantara 1" autocomplete="off">
       <span class="error">Asal sekolah wajib diisi.</span></div>
-    <div class="field"><label for="ppNilai">Nilai rata-rata rapor (0–100)</label>
+    <div class="field"><label for="ppNilai">${isBimbel() ? "Nilai tes penempatan (0–100)" : "Nilai rata-rata rapor (0–100)"}</label>
       <input class="input" id="ppNilai" type="number" min="0" max="100" value="80"></div>
     ${isNegeri()
       ? `<div class="field"><label for="ppJalur">Jalur pendaftaran</label>
@@ -1346,7 +1479,11 @@ function openPpdbForm() {
       : `<div class="field"><label for="ppGelombang">Gelombang</label>
           <select class="input" id="ppGelombang"><option>Gelombang 1</option><option>Gelombang 2</option><option>Gelombang 3</option></select></div>
          <div class="field"><label for="ppFee">Biaya pendaftaran</label>
-          <select class="input" id="ppFee"><option value="belum">Belum lunas</option><option value="lunas">Lunas</option></select></div>`}
+          <select class="input" id="ppFee"><option value="belum">Belum lunas</option><option value="lunas">Lunas</option></select></div>
+         ${isBimbel() ? `<div class="field full"><label for="ppPromo">Promo</label>
+          <select class="input" id="ppPromo"><option>Promo Gelombang 1 — gratis biaya pendaftaran</option>
+          <option>Promo kakak-beradik 20%</option><option>Promo early bird — potongan SPP bulan pertama</option>
+          <option>Promo siswa berprestasi</option><option>Tanpa promo</option></select></div>` : ""}`}
   </div>
   <div class="form-actions"><button type="button" class="btn btn-outline" data-close-modal>Batal</button>
   <button type="submit" class="btn btn-primary">Simpan Pendaftar</button></div></form>`);
@@ -1362,10 +1499,11 @@ function openPpdbForm() {
       gelombang: $("#ppGelombang") ? $("#ppGelombang").value : "Gelombang 1",
       jarak: $("#ppJarak") ? ($("#ppJarak").value.trim() || "-") : "-",
       feeStatus: $("#ppFee") ? $("#ppFee").value : "belum",
+      promo: $("#ppPromo") ? $("#ppPromo").value : "Tanpa promo",
       nilai: Math.min(100, Math.max(0, Number($("#ppNilai").value) || 0)),
       status: "terdaftar", date: dateKey(new Date()) });
-    logActivity("Pendaftar PPDB baru: " + name);
-    saveState(); closeModal(); render(); toast("Pendaftar PPDB ditambahkan");
+    logActivity("Pendaftar " + (isBimbel() ? "siswa baru" : "PPDB") + " baru: " + name);
+    saveState(); closeModal(); render(); toast("Pendaftar ditambahkan");
   });
 }
 
@@ -1375,13 +1513,13 @@ let sppFilter = { status: "", rombelId: "" };
 let keuanganTab = "utama";
 function viewKeuangan() {
   const tabs = `<div class="tabs" role="tablist" aria-label="Bagian keuangan">
-    <button type="button" role="tab" aria-selected="${keuanganTab === "utama"}" class="${keuanganTab === "utama" ? "active" : ""}" data-keuangan-tab="utama">${isNegeri() ? "Dana BOS" : "SPP Semester"}</button>
-    <button type="button" role="tab" aria-selected="${keuanganTab === "penggajian"}" class="${keuanganTab === "penggajian" ? "active" : ""}" data-keuangan-tab="penggajian">Penggajian Guru</button>
+    <button type="button" role="tab" aria-selected="${keuanganTab === "utama"}" class="${keuanganTab === "utama" ? "active" : ""}" data-keuangan-tab="utama">${isNegeri() ? "Dana BOS" : isSwasta() ? "SPP Semester" : "SPP Bulanan"}</button>
+    <button type="button" role="tab" aria-selected="${keuanganTab === "penggajian"}" class="${keuanganTab === "penggajian" ? "active" : ""}" data-keuangan-tab="penggajian">Penggajian ${isBimbel() ? "Tutor & Staf" : "Guru"}</button>
     <button type="button" role="tab" aria-selected="${keuanganTab === "laba-rugi"}" class="${keuanganTab === "laba-rugi" ? "active" : ""}" data-keuangan-tab="laba-rugi">Laporan Keuangan (Laba/Rugi)</button>
   </div>`;
   const body = keuanganTab === "penggajian" ? viewPenggajian()
     : keuanganTab === "laba-rugi" ? viewLabaRugi()
-    : isNegeri() ? viewKeuanganBOS() : viewKeuanganSPP();
+    : isNegeri() ? viewKeuanganBOS() : isSwasta() ? viewKeuanganSPP() : viewKeuanganSPPBimbel();
   return tabs + body;
 }
 function viewKeuanganBOS() {
@@ -1526,10 +1664,76 @@ function viewKeuanganSPP() {
     </tbody></table></div>
   <p style="color:var(--muted);font-size:13px">Menampilkan ${rows.length} dari ${t.rows.length} tagihan SPP ${esc(SPP_SEMESTER)}.</p>`;
 }
+let sppBimbelFilter = { status: "", rombelId: "" };
+function viewKeuanganSPPBimbel() {
+  const t = sppBimbelTotals();
+  const rows = t.rows.filter((b) => {
+      const s = studentById(b.studentId);
+      return (!sppBimbelFilter.status || sppBimbelStatus(b) === sppBimbelFilter.status) &&
+        (!sppBimbelFilter.rombelId || s?.rombelId === sppBimbelFilter.rombelId);
+    })
+    .sort((a, b) => className(rombelById(studentById(a.studentId)?.rombelId))
+      .localeCompare(className(rombelById(studentById(b.studentId)?.rombelId))) ||
+      (studentById(a.studentId)?.name || "").localeCompare(studentById(b.studentId)?.name || ""));
+  return `
+  <p style="color:var(--muted);margin-top:0">Mode <strong>Bimbel</strong> — <strong>SPP bulanan per program</strong>:
+    tagihan <strong>${esc(BIMBEL_MONTH)}</strong> sebesar Rp500rb–750rb/bulan sesuai kelas program,
+    jatuh tempo ${esc(fmtDate(BIMBEL_SPP_DUE))}. Status: lunas, belum bayar, atau terlambat.</p>
+  <section class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:18px">
+    <div class="card"><div class="kpi-label">Target SPP ${esc(BIMBEL_MONTH)}</div>
+      <div class="kpi-value" style="font-size:26px">${rp(t.total)}</div>
+      <div class="kpi-note">${t.rows.length} siswa aktif · 6 kelas program</div></div>
+    <div class="card"><div class="kpi-label">Terkumpul Bulan Ini</div>
+      <div class="kpi-value" style="font-size:26px">${rp(t.collected)}</div>
+      <div class="kpi-note"><strong>${t.pct}%</strong> dari target bulan ini</div>
+      <div class="progress"><div style="width:${t.pct}%"></div></div></div>
+    <div class="card"><div class="kpi-label">Sisa Tagihan</div>
+      <div class="kpi-value" style="font-size:26px">${rp(t.outstanding)}</div>
+      <div class="kpi-note">${t.counts.belum + t.counts.terlambat + t.counts.cicilan} siswa belum lunas</div></div>
+    <div class="card"><div class="kpi-label">Status Siswa</div>
+      <div class="kpi-value" style="font-size:26px">${t.counts.lunas} lunas</div>
+      <div class="kpi-note">${t.counts.belum} belum bayar · ${t.counts.terlambat} terlambat</div></div>
+  </section>
+  <div class="toolbar">
+    <select class="input" id="sppBimbelStatus" aria-label="Filter status SPP bulanan">
+      <option value="">Semua status</option>
+      <option value="lunas" ${sppBimbelFilter.status === "lunas" ? "selected" : ""}>Lunas</option>
+      <option value="belum" ${sppBimbelFilter.status === "belum" ? "selected" : ""}>Belum Bayar</option>
+      <option value="terlambat" ${sppBimbelFilter.status === "terlambat" ? "selected" : ""}>Terlambat</option>
+    </select>
+    <select class="input" id="sppBimbelRombel" aria-label="Filter kelas program">
+      <option value="">Semua kelas program</option>
+      ${state.rombels.map((r) => `<option value="${r.id}" ${sppBimbelFilter.rombelId === r.id ? "selected" : ""}>${esc(className(r))} · ${rp(BIMBEL_SPP_FEE[r.id])}/bulan</option>`).join("")}
+    </select>
+    <span class="spacer"></span>
+    <button type="button" class="btn btn-outline" id="exportFinanceBtn">Unduh CSV</button>
+    <button type="button" class="btn btn-primary" id="addSppBtn">+ Catat Pembayaran</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Siswa</th><th>Kelas Program</th><th>Tagihan ${esc(BIMBEL_MONTH)}</th><th>Terbayar</th><th>Sisa</th><th>Jatuh Tempo</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead>
+    <tbody>
+    ${rows.length ? rows.map((b) => { const s = studentById(b.studentId); return `<tr>
+      <td><div class="name">${esc(s?.name || "-")}</div>
+        <div class="meta">Orang tua: ${esc(s ? parentData(s).ibu.nama : "-")} · ${esc(s ? parentData(s).ibu.telepon : "-")}</div></td>
+      <td>${esc(className(rombelById(s?.rombelId)))}</td>
+      <td><strong>${rp(b.total)}</strong><div class="meta">per bulan</div></td>
+      <td><strong>${rp(sppPaid(b))}</strong></td>
+      <td><strong>${rp(sppRemaining(b))}</strong></td>
+      <td>${esc(fmtDate(b.dueDate))}</td>
+      <td>${statusPill(sppBimbelStatus(b))}</td>
+      <td><div class="row-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-spp-history="${b.id}">Riwayat</button>
+        ${sppRemaining(b) > 0 ? `<button type="button" class="btn btn-outline btn-sm" data-spp-pay="${b.id}">Catat Pembayaran</button>
+        <button type="button" class="btn btn-primary btn-sm" data-spp-full="${b.id}">Lunasi</button>` : ""}
+      </div></td></tr>`; }).join("")
+      : '<tr><td colspan="8"><div class="empty"><strong>Tidak ada tagihan yang cocok</strong>Coba ubah filter status/kelas program.</div></td></tr>'}
+    </tbody></table></div>
+  <p style="color:var(--muted);font-size:13px">Menampilkan ${rows.length} dari ${t.rows.length} tagihan SPP bulanan ${esc(BIMBEL_MONTH)}.</p>`;
+}
 function openSppHistory(bill) {
   const s = studentById(bill.studentId);
   openModal("Riwayat Pembayaran SPP", `
-    <p style="margin-top:0"><strong>${esc(s?.name || "-")}</strong> · Rombel ${esc(rombelById(s?.rombelId)?.name || "-")}<br>
+    <p style="margin-top:0"><strong>${esc(s?.name || "-")}</strong> · ${isBimbel() ? "" : "Rombel "}${esc(className(rombelById(s?.rombelId)))}<br>
     <span class="meta">SPP ${esc(bill.semester)} · total ${rp(bill.total)} · terbayar ${rp(sppPaid(bill))} · sisa ${rp(sppRemaining(bill))}</span></p>
     ${bill.payments.length ? '<div class="list">' + [...bill.payments].sort((a, b) => b.date.localeCompare(a.date)).map((x) =>
       `<div class="list-item"><div class="grow"><div class="title">${rp(x.amount)}</div>
@@ -1552,7 +1756,7 @@ function sppPaymentFieldsHTML(bill, presetFull) {
 }
 function openSppPayment(bill, presetFull) {
   const s = studentById(bill.studentId), sisa = sppRemaining(bill);
-  openModal(presetFull ? "Lunasi SPP Semester" : "Catat Pembayaran SPP", `<form id="sppPayForm" novalidate>
+  openModal(presetFull ? (isBimbel() ? "Lunasi SPP Bulanan" : "Lunasi SPP Semester") : "Catat Pembayaran SPP", `<form id="sppPayForm" novalidate>
     <p style="margin-top:0">SPP <strong>${esc(s?.name || "-")}</strong> — ${esc(bill.semester)}<br>
     <span class="meta">Total ${rp(bill.total)} · terbayar ${rp(sppPaid(bill))} · <strong>sisa ${rp(sisa)}</strong> · jatuh tempo ${esc(fmtDate(bill.dueDate))}</span></p>
     ${sppPaymentFieldsHTML(bill, presetFull)}
@@ -1566,26 +1770,26 @@ function openSppPayment(bill, presetFull) {
     if (!ok) return;
     logActivity("Pembayaran SPP " + (s?.name || "siswa") + " sebesar " + rp(amount) + " tercatat");
     saveState(); closeModal(); render();
-    toast(sppStatus(bill) === "lunas" ? "SPP semester lunas" : "Pembayaran SPP tercatat (cicilan)");
+    toast(sppPaid(bill) >= bill.total ? (isBimbel() ? "SPP bulanan lunas" : "SPP semester lunas") : "Pembayaran SPP tercatat");
   });
 }
 function openSppForm() {
-  const bills = state.spp.filter((b) => sppRemaining(b) > 0);
-  if (!bills.length) { toast("Semua SPP semester sudah lunas"); return; }
+  const bills = (isBimbel() ? (state.sppBimbel || []) : state.spp).filter((b) => sppRemaining(b) > 0);
+  if (!bills.length) { toast(isBimbel() ? "Semua SPP bulan ini sudah lunas" : "Semua SPP semester sudah lunas"); return; }
   openModal("Catat Pembayaran SPP", `<form id="sppForm" novalidate>
-    <div class="field full"><label for="sppBill">Siswa (tagihan ${esc(SPP_SEMESTER)}) *</label>
+    <div class="field full"><label for="sppBill">Siswa (tagihan ${esc(isBimbel() ? BIMBEL_MONTH : SPP_SEMESTER)}) *</label>
       <select class="input" id="sppBill">${bills.map((b) => { const s = studentById(b.studentId);
-        return `<option value="${b.id}">${esc(s?.name || "-")} — Rombel ${esc(rombelById(s?.rombelId)?.name || "")} · sisa ${rp(sppRemaining(b))}</option>`; }).join("")}</select></div>
+        return `<option value="${b.id}">${esc(s?.name || "-")} — ${isBimbel() ? "" : "Rombel "}${esc(className(rombelById(s?.rombelId)))} · sisa ${rp(sppRemaining(b))}</option>`; }).join("")}</select></div>
     <div id="sppPayFields">${sppPaymentFieldsHTML(bills[0], false)}</div>
     <div class="form-actions"><button type="button" class="btn btn-outline" data-close-modal>Batal</button>
     <button type="submit" class="btn btn-primary">Simpan Pembayaran</button></div></form>`);
   $("#sppBill").addEventListener("change", (e) => {
-    const bill = state.spp.find((b) => b.id === e.target.value);
+    const bill = (isBimbel() ? state.sppBimbel : state.spp).find((b) => b.id === e.target.value);
     $("#sppPayFields").innerHTML = sppPaymentFieldsHTML(bill, false);
   });
   $("#sppForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const bill = state.spp.find((b) => b.id === $("#sppBill").value);
+    const bill = (isBimbel() ? state.sppBimbel : state.spp).find((b) => b.id === $("#sppBill").value);
     const amount = Number($("#pAmount").value);
     const ok = recordSppPayment(bill, amount, $("#pDate").value || dateKey(new Date()), $("#pMethod").value);
     $("#pAmount").closest(".field").classList.toggle("invalid", !ok);
@@ -1601,24 +1805,25 @@ function viewPenggajian() {
   return `
   <p style="color:var(--muted);margin-top:0">${isNegeri()
     ? "Mode <strong>Negeri</strong> — penggajian dari <strong>Dana BOS</strong> hanya untuk guru/tendik <strong>honorer (non-ASN)</strong>. Guru ASN (PNS/PPPK) digaji negara di luar BOS dan tidak masuk beban gaji BOS."
-    : "Mode <strong>Swasta</strong> — penggajian seluruh guru &amp; tendik oleh yayasan: gaji pokok + tunjangan (transport/makan/jabatan) − potongan (BPJS/koperasi) = gaji bersih."}
+    : isSwasta() ? "Mode <strong>Swasta</strong> — penggajian seluruh guru &amp; tendik oleh yayasan: gaji pokok + tunjangan (transport/makan/jabatan) − potongan (BPJS/koperasi) = gaji bersih."
+    : "Mode <strong>Bimbel</strong> — honor tutor &amp; staf per bulan: honor pokok + tunjangan − potongan = honor bersih, lengkap dengan slip gaji."}
     Periode berjalan: <strong>Desember 2025</strong>.</p>
   <section class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:18px">
-    <div class="card"><div class="kpi-label">Total Beban Gaji / Bulan</div>
+    <div class="card"><div class="kpi-label">Total Beban ${isBimbel() ? "Honor" : "Gaji"} / Bulan</div>
       <div class="kpi-value" style="font-size:26px">${rp(t.total)}</div>
-      <div class="kpi-note">${t.rows.length} penerima ${isNegeri() ? "honorer dari BOS" : "guru & tendik"}</div></div>
+      <div class="kpi-note">${t.rows.length} penerima ${isNegeri() ? "honorer dari BOS" : isBimbel() ? "tutor & staf" : "guru & tendik"}</div></div>
     <div class="card"><div class="kpi-label">Sudah Dibayar</div>
       <div class="kpi-value" style="font-size:26px;color:var(--green)">${rp(t.paid)}</div>
       <div class="kpi-note">${t.paidCount} dari ${t.rows.length} penerima</div></div>
     <div class="card"><div class="kpi-label">Belum Dibayar</div>
       <div class="kpi-value" style="font-size:26px;color:var(--red)">${rp(t.unpaid)}</div>
       <div class="kpi-note">${t.rows.length - t.paidCount} penerima menunggu</div></div>
-    <div class="card"><div class="kpi-label">Beban Gaji Semester</div>
+    <div class="card"><div class="kpi-label">Beban ${isBimbel() ? "Honor" : "Gaji"} Semester</div>
       <div class="kpi-value" style="font-size:26px">${rp(t.total * 6)}</div>
       <div class="kpi-note">6 bulan · masuk laporan laba/rugi</div></div>
   </section>
   <div class="table-wrap"><table>
-    <thead><tr><th>Guru / Tendik</th><th>${isNegeri() ? "Honor Pokok" : "Gaji Pokok"}</th><th>Tunjangan</th><th>Potongan</th><th>Gaji Bersih</th><th>Status Desember 2025</th><th style="text-align:right">Aksi</th></tr></thead>
+    <thead><tr><th>${isBimbel() ? "Tutor / Staf" : "Guru / Tendik"}</th><th>${isNegeri() || isBimbel() ? "Honor Pokok" : "Gaji Pokok"}</th><th>Tunjangan</th><th>Potongan</th><th>${isBimbel() ? "Honor Bersih" : "Gaji Bersih"}</th><th>Status Desember 2025</th><th style="text-align:right">Aksi</th></tr></thead>
     <tbody>
     ${state.teachers.map((g) => {
       if (!payrollEligible(g)) return `<tr>
@@ -1627,40 +1832,40 @@ function viewPenggajian() {
         <td><span class="meta">Tidak masuk beban gaji BOS</span></td><td></td></tr>`;
       const c = payrollComponents(g);
       return `<tr>
-        <td><div class="name">${esc(g.name)}</div><div class="meta">${esc(g.jabatan)} · ${esc(teacherStatus(g))}${g.mapelId ? " · " + esc(subjectById(g.mapelId)?.name || "") : ""}</div></td>
+        <td><div class="name">${esc(g.name)}</div><div class="meta">${esc(teacherJabatan(g))} · ${esc(teacherStatus(g))}${g.mapelId ? " · " + esc(subjectById(g.mapelId)?.name || "") : ""}</div></td>
         <td>${rp(c.gajiPokok)}</td><td>${rp(c.tunjangan)}</td><td>− ${rp(c.potongan)}</td>
         <td><strong>${rp(c.bersih)}</strong></td>
         <td>${c.status === "dibayar" ? statusPill("dibayar") + '<div class="meta">' + esc(fmtDate(c.paidDate)) + "</div>" : statusPill("belum")}</td>
         <td><div class="row-actions">
-          ${c.status !== "dibayar" ? `<button type="button" class="btn btn-primary btn-sm" data-pay-salary="${g.id}">Bayar Gaji</button>` : ""}
+          ${c.status !== "dibayar" ? `<button type="button" class="btn btn-primary btn-sm" data-pay-salary="${g.id}">Bayar ${isBimbel() ? "Honor" : "Gaji"}</button>` : ""}
           <button type="button" class="btn btn-outline btn-sm" data-slip-gaji="${g.id}">Slip Gaji</button>
-          <button type="button" class="btn btn-outline btn-sm" data-edit-salary="${g.id}">Edit Gaji</button>
+          <button type="button" class="btn btn-outline btn-sm" data-edit-salary="${g.id}">Edit ${isBimbel() ? "Honor" : "Gaji"}</button>
         </div></td></tr>`;
     }).join("")}
     </tbody></table></div>`;
 }
 function slipGajiHTML(g) {
   const c = payrollComponents(g);
-  return `<h1>${esc(schoolName())}</h1><h2>Slip Gaji — Desember 2025 — DEMO</h2>
+  return `<h1>${esc(schoolName())}</h1><h2>Slip ${isBimbel() ? "Honor" : "Gaji"} — Desember 2025 — DEMO</h2>
     <div class="rapor-meta">
-      <div>Nama: <strong>${esc(g.name)}</strong> · Jabatan: ${esc(g.jabatan)}</div>
-      <div>Status: ${esc(teacherStatus(g))}${g.mapelId ? " · Mapel: " + esc(subjectById(g.mapelId)?.name || "-") : ""}</div>
-      <div>Sumber dana: ${isNegeri() ? "Dana BOS (honorer)" : "Yayasan"} · Status bayar: ${c.status === "dibayar" ? "Sudah Dibayar (" + esc(fmtDate(c.paidDate)) + ")" : "Belum Dibayar"}</div>
+      <div>Nama: <strong>${esc(g.name)}</strong> · Jabatan: ${esc(teacherJabatan(g))}</div>
+      <div>Status: ${esc(teacherStatus(g))}${g.mapelId ? " · " + (isBimbel() ? "Materi" : "Mapel") + ": " + esc(subjectById(g.mapelId)?.name || "-") : ""}</div>
+      <div>Sumber dana: ${isNegeri() ? "Dana BOS (honorer)" : isBimbel() ? "Bimbel" : "Yayasan"} · Status bayar: ${c.status === "dibayar" ? "Sudah Dibayar (" + esc(fmtDate(c.paidDate)) + ")" : "Belum Dibayar"}</div>
     </div>
     <table><tbody>
-      <tr><td>${isNegeri() ? "Honor pokok" : "Gaji pokok"}</td><td style="text-align:right">${rp(c.gajiPokok)}</td></tr>
+      <tr><td>${isNegeri() || isBimbel() ? "Honor pokok" : "Gaji pokok"}</td><td style="text-align:right">${rp(c.gajiPokok)}</td></tr>
       <tr><td>Tunjangan (transport/makan/jabatan)</td><td style="text-align:right">${rp(c.tunjangan)}</td></tr>
       <tr><td>Potongan (BPJS/koperasi)</td><td style="text-align:right">− ${rp(c.potongan)}</td></tr>
-      <tr><td><strong>Gaji bersih (take-home)</strong></td><td style="text-align:right"><strong>${rp(c.bersih)}</strong></td></tr>
+      <tr><td><strong>${isBimbel() ? "Honor" : "Gaji"} bersih (take-home)</strong></td><td style="text-align:right"><strong>${rp(c.bersih)}</strong></td></tr>
     </tbody></table>
     <div class="sign"><div>Penerima<br><br><br>( ${esc(g.name)} )</div>
-    <div>Bendahara<br><br><br>( ${esc(state.teachers.find((x) => x.jabatan === "Bendahara")?.name || "-")} )</div>
-    <div>Kepala Sekolah<br><br><br>( ${esc(state.teachers.find((x) => x.jabatan === "Kepala Sekolah")?.name || "-")} )</div></div>`;
+    <div>${isBimbel() ? "Admin & Keuangan" : "Bendahara"}<br><br><br>( ${esc(state.teachers[9]?.name || "-")} )</div>
+    <div>${headLabel()}<br><br><br>( ${esc(state.teachers[0]?.name || "-")} )</div></div>`;
 }
 function openSlipGaji(g) {
-  openDrawer("Slip Gaji", slipGajiHTML(g).replace("<h1>", '<h3 style="text-align:center">').replace("</h1>", "</h3>") + `
+  openDrawer(isBimbel() ? "Slip Honor" : "Slip Gaji", slipGajiHTML(g).replace("<h1>", '<h3 style="text-align:center">').replace("</h1>", "</h3>") + `
     <div class="form-actions"><button type="button" class="btn btn-outline" data-close-drawer>Tutup</button>
-    <button type="button" class="btn btn-primary" id="printSlipBtn">Cetak Slip Gaji</button></div>`);
+    <button type="button" class="btn btn-primary" id="printSlipBtn">Cetak Slip ${isBimbel() ? "Honor" : "Gaji"}</button></div>`);
   $("#printSlipBtn").addEventListener("click", () => {
     $("#printArea").innerHTML = slipGajiHTML(g);
     window.print();
@@ -1668,8 +1873,8 @@ function openSlipGaji(g) {
 }
 function openSalaryForm(g) {
   const c = payrollComponents(g);
-  openModal("Edit Gaji — " + g.name, `<form id="salaryForm" novalidate><div class="form-grid">
-    <div class="field"><label for="salPokok">${isNegeri() ? "Honor pokok" : "Gaji pokok"} (Rp/bulan) *</label>
+  openModal("Edit " + (isBimbel() ? "Honor" : "Gaji") + " — " + g.name, `<form id="salaryForm" novalidate><div class="form-grid">
+    <div class="field"><label for="salPokok">${isNegeri() || isBimbel() ? "Honor pokok" : "Gaji pokok"} (Rp/bulan) *</label>
       <input class="input" id="salPokok" type="number" min="0" step="50000" value="${c.gajiPokok}">
       <span class="error">Isi nominal 0 atau lebih.</span></div>
     <div class="field"><label for="salTunjangan">Tunjangan (Rp/bulan) *</label>
@@ -1693,9 +1898,11 @@ function openSalaryForm(g) {
     let rec = payrollFor(g.id);
     if (!rec) { rec = { teacherId: g.id,
       swasta: { gajiPokok: 0, tunjangan: 0, potongan: 0, status: "belum", paidDate: "" },
-      negeri: { gajiPokok: 0, tunjangan: 0, potongan: 0, status: "belum", paidDate: "" } };
+      negeri: { gajiPokok: 0, tunjangan: 0, potongan: 0, status: "belum", paidDate: "" },
+      bimbel: { gajiPokok: 0, tunjangan: 0, potongan: 0, status: "belum", paidDate: "" } };
       state.payroll.push(rec); }
-    Object.assign(isNegeri() ? rec.negeri : rec.swasta, { gajiPokok: pokok, tunjangan, potongan });
+    if (!rec[payrollModeKey()]) rec[payrollModeKey()] = { status: "belum", paidDate: "" };
+    Object.assign(rec[payrollModeKey()], { gajiPokok: pokok, tunjangan, potongan });
     logActivity("Komponen gaji " + g.name + " diperbarui");
     saveState(); closeModal(); render(); toast("Komponen gaji tersimpan");
   });
@@ -1706,16 +1913,17 @@ function viewLabaRugi() {
   const rows = (items) => items.map((x) => `<tr><td>${esc(x.label)}</td>
     <td style="text-align:right"><strong>${rp(x.value)}</strong></td></tr>`).join("");
   return `
-  <p style="color:var(--muted);margin-top:0">Laporan keuangan sekolah <strong>${esc(SPP_SEMESTER)}</strong> (Juli–Desember 2025), mode <strong>${isNegeri() ? "Negeri" : "Swasta"}</strong>.
+  <p style="color:var(--muted);margin-top:0">Laporan keuangan ${isBimbel() ? "bimbel" : "sekolah"} <strong>${esc(SPP_SEMESTER)}</strong> (Juli–Desember 2025), mode <strong>${modeName()}</strong>.
   ${isNegeri() ? "Beban gaji hanya honorer dari BOS (ASN digaji negara); belanja BOS kategori honorarium tidak dihitung ganda."
-    : "Pemasukan SPP dari tagihan semester siswa contoh; dana yayasan & donasi adalah komponen contoh penyeimbang skala operasional."}</p>
+    : isSwasta() ? "Pemasukan SPP dari tagihan semester siswa contoh; dana yayasan & donasi adalah komponen contoh penyeimbang skala operasional."
+    : "Pemasukan SPP bulanan terkumpul bulan berjalan dianggap pola tiap bulan semester contoh, ditambah biaya pendaftaran siswa baru."}</p>
   <section class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:18px">
     <div class="card"><div class="kpi-label">Total Pemasukan</div>
       <div class="kpi-value pl-positive" style="font-size:26px">${rp(pl.totalIncome)}</div>
       <div class="kpi-note">semester ganjil 2025/2026</div></div>
     <div class="card"><div class="kpi-label">Total Pengeluaran</div>
       <div class="kpi-value pl-negative" style="font-size:26px">${rp(pl.totalExpense)}</div>
-      <div class="kpi-note">termasuk beban gaji ${rp(pl.payrollSemester)}</div></div>
+      <div class="kpi-note">termasuk beban ${isBimbel() ? "honor" : "gaji"} ${rp(pl.payrollSemester)}</div></div>
     <div class="card"><div class="kpi-label">${positive ? "Laba (Surplus)" : "Rugi (Defisit)"}</div>
       <div class="kpi-value ${positive ? "pl-positive" : "pl-negative"}" style="font-size:26px">${rp(pl.profit)}</div>
       <div class="kpi-note">pemasukan − pengeluaran</div></div>
@@ -1725,7 +1933,7 @@ function viewLabaRugi() {
   </section>
   <section class="grid two-col">
     <div class="card"><h3>Pemasukan vs Pengeluaran per Bulan</h3>
-      <p class="sub">Juli–Desember 2025 · beban gaji dihitung per bulan</p>
+      <p class="sub">Juli–Desember 2025 · beban ${isBimbel() ? "honor" : "gaji"} dihitung per bulan</p>
       ${groupedBarChart(pl.monthly)}
       <div class="table-wrap" style="margin-top:14px"><table>
         <thead><tr><th>Bulan</th><th style="text-align:right">Pemasukan</th><th style="text-align:right">Pengeluaran</th><th style="text-align:right">Selisih</th></tr></thead>
@@ -1738,7 +1946,7 @@ function viewLabaRugi() {
         <div class="table-wrap"><table><tbody>${rows(pl.incomeItems)}
         <tr><td><strong>Total Pemasukan</strong></td><td style="text-align:right" class="pl-positive"><strong>${rp(pl.totalIncome)}</strong></td></tr>
         </tbody></table></div></div>
-      <div class="card"><h3>Rincian Pengeluaran</h3><p class="sub">Beban gaji + operasional</p>
+      <div class="card"><h3>Rincian Pengeluaran</h3><p class="sub">Beban ${isBimbel() ? "honor tutor & staf" : "gaji"} + operasional</p>
         <div class="table-wrap"><table><tbody>${rows(pl.expenseItems)}
         <tr><td><strong>Total Pengeluaran</strong></td><td style="text-align:right" class="pl-negative"><strong>${rp(pl.totalExpense)}</strong></td></tr>
         <tr><td><strong>${positive ? "Laba (Surplus)" : "Rugi (Defisit)"}</strong></td>
@@ -1824,7 +2032,7 @@ function openAssetForm() {
 /* ---------- Pengumuman ---------- */
 function viewPengumuman() {
   return `
-  <div class="toolbar"><span style="color:var(--muted)">${state.announcements.length} pengumuman untuk warga sekolah</span>
+  <div class="toolbar"><span style="color:var(--muted)">${state.announcements.length} pengumuman untuk ${isBimbel() ? "siswa & orang tua" : "warga sekolah"}</span>
     <span class="spacer"></span>
     <button type="button" class="btn btn-primary" id="addAnnouncementBtn">+ Buat Pengumuman</button></div>
   <section class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">
@@ -1838,7 +2046,7 @@ function viewPengumuman() {
         <button type="button" class="btn btn-outline btn-sm" data-delete-announcement="${a.id}">Hapus</button>
       </div>
     </article>`).join("")
-    : '<div class="card empty"><strong>Belum ada pengumuman</strong>Buat pengumuman pertama untuk warga sekolah.</div>'}
+    : '<div class="card empty"><strong>Belum ada pengumuman</strong>Buat pengumuman pertama.</div>'}
   </section>`;
 }
 function openAnnouncementForm() {
@@ -1880,12 +2088,12 @@ function downloadCSV(filename, rows) {
   toast("File CSV diunduh");
 }
 function exportStudentsCSV() {
-  const rows = [["Nama", "NISN", "Rombel", "Jenis Kelamin",
+  const rows = [["Nama", isBimbel() ? "ID Siswa" : "NISN", classLabel(), "Jenis Kelamin",
     "Nama Ayah", "Pekerjaan Ayah", "Telepon Ayah",
     "Nama Ibu", "Pekerjaan Ibu", "Telepon Ibu (Kontak Utama)",
     "Kontak Darurat/Wali", "Telepon Kontak Darurat", "Status", "Rata-rata Nilai"]];
   state.students.forEach((s) => { const ot = parentData(s);
-    rows.push([s.name, s.nisn, rombelById(s.rombelId)?.name || "",
+    rows.push([s.name, s.nisn, className(rombelById(s.rombelId)),
       s.gender === "L" ? "Laki-laki" : "Perempuan",
       ot.ayah.nama, ot.ayah.pekerjaan, ot.ayah.telepon,
       ot.ibu.nama, ot.ibu.pekerjaan, ot.ibu.telepon,
@@ -1894,22 +2102,32 @@ function exportStudentsCSV() {
   downloadCSV("data-siswa-demo.csv", rows);
 }
 function exportTeachersCSV() {
-  const rows = [["Nama", "NIP (contoh)", "Jabatan", "Mata Pelajaran", "Status Kepegawaian (" + (isNegeri() ? "Negeri" : "Swasta") + ")"]];
-  state.teachers.forEach((t) => rows.push([t.name, t.nip, t.jabatan,
+  const rows = [["Nama", isBimbel() ? "ID Tutor/Staf" : "NIP (contoh)", "Jabatan", subjectLabel(),
+    (isBimbel() ? "Status" : "Status Kepegawaian") + " (" + modeName() + ")"]];
+  state.teachers.forEach((t) => rows.push([t.name, t.nip, teacherJabatan(t),
     t.mapelId ? subjectById(t.mapelId)?.name || "" : "", teacherStatus(t)]));
-  downloadCSV("data-guru-tendik-demo.csv", rows);
+  downloadCSV(isBimbel() ? "data-tutor-staf-demo.csv" : "data-guru-tendik-demo.csv", rows);
 }
 function exportGradesCSV() {
-  const rows = [["Nama", "NISN", "Rombel", ...state.subjects.map((m) => m.name), "Rata-rata"]];
+  const rows = [["Nama", isBimbel() ? "ID Siswa" : "NISN", classLabel(), ...state.subjects.map((m) => m.name), "Rata-rata"]];
   state.students.forEach((s) => {
     const g = state.grades[s.id] || {};
-    rows.push([s.name, s.nisn, rombelById(s.rombelId)?.name || "",
+    rows.push([s.name, s.nisn, className(rombelById(s.rombelId)),
       ...state.subjects.map((m) => g[m.id] != null ? g[m.id] : ""), studentAvg(s.id)]);
   });
   downloadCSV("data-nilai-demo.csv", rows);
 }
 function exportFinanceCSV() {
-  if (isNegeri()) {
+  if (isBimbel()) {
+    const rows = [["Siswa", "ID Siswa", "Kelas Program", "Bulan", "Tagihan Bulanan", "Terbayar", "Sisa",
+      "Status", "Jatuh Tempo", "Nama Ibu (Kontak Utama)", "Telepon Orang Tua", "Riwayat Pembayaran"]];
+    (state.sppBimbel || []).forEach((b) => { const s = studentById(b.studentId); const ot = s ? parentData(s) : null;
+      rows.push([s?.name || "", s?.nisn || "", className(rombelById(s?.rombelId)), b.semester,
+        b.total, sppPaid(b), sppRemaining(b), sppBimbelStatus(b), b.dueDate,
+        ot?.ibu.nama || "", ot?.ibu.telepon || "",
+        b.payments.map((x) => x.date + " " + x.method + " " + x.amount).join("; ")]); });
+    downloadCSV("keuangan-spp-bulanan-bimbel-demo.csv", rows);
+  } else if (isNegeri()) {
     const rows = [["Tanggal", "Jenis", "Kategori", "Uraian", "Nominal"]];
     [...state.bos].sort((a, b) => a.date.localeCompare(b.date))
       .forEach((b) => rows.push([b.date, b.jenis, b.kategori, b.uraian, b.nominal]));
@@ -1928,7 +2146,7 @@ function exportFinanceCSV() {
 function viewLaporan() {
   const attByRombel = state.rombels.map((r) => {
     const recs = Object.entries(state.attendance).filter(([k]) => k.endsWith("|" + r.id)).map(([, v]) => v);
-    return { label: r.name, value: attendancePct(recs), color: r.color };
+    return { label: isBimbel() ? className(r).split(" ")[0] : r.name, value: attendancePct(recs), color: r.color };
   });
   const avgByMapel = state.subjects.map((m, i) => {
     const vals = activeStudents().map((s) => (state.grades[s.id] || {})[m.id]).filter((v) => typeof v === "number");
@@ -1940,9 +2158,17 @@ function viewLaporan() {
     <div class="stat"><strong class="pl-positive">${rp(pl.totalIncome)}</strong><span>total pemasukan semester</span></div>
     <div class="stat"><strong class="pl-negative">${rp(pl.totalExpense)}</strong><span>total pengeluaran semester</span></div>
     <div class="stat"><strong class="${pl.profit >= 0 ? "pl-positive" : "pl-negative"}">${rp(pl.profit)}</strong><span>${pl.profit >= 0 ? "laba (surplus)" : "rugi (defisit)"} · margin ${String(pl.margin).replace(".", ",")}%</span></div>
-    <div class="stat"><strong>${rp(pl.payrollMonthly)}</strong><span>beban gaji / bulan</span></div></div>`;
+    <div class="stat"><strong>${rp(pl.payrollMonthly)}</strong><span>beban ${isBimbel() ? "honor" : "gaji"} / bulan</span></div></div>`;
   let financeSummary;
-  if (isNegeri()) {
+  if (isBimbel()) {
+    const t = sppBimbelTotals();
+    financeSummary = plSummary + `<p class="sub" style="margin-top:0">SPP bulanan per program — ${esc(BIMBEL_MONTH)}.</p>
+      <div class="stat-row">
+      <div class="stat"><strong>${rp(t.total)}</strong><span>target bulan ini</span></div>
+      <div class="stat"><strong>${rp(t.collected)}</strong><span>terkumpul (${t.pct}%)</span></div>
+      <div class="stat"><strong>${rp(t.outstanding)}</strong><span>sisa tagihan</span></div>
+      <div class="stat"><strong>${t.counts.lunas}/${t.rows.length}</strong><span>siswa lunas · ${t.counts.terlambat} terlambat</span></div></div>`;
+  } else if (isNegeri()) {
     const t = bosTotals();
     financeSummary = plSummary + `<div class="stat-row">
       <div class="stat"><strong>${rp(t.penerimaan)}</strong><span>penerimaan BOS</span></div>
@@ -1973,29 +2199,29 @@ function viewLaporan() {
   <div class="toolbar"><span style="color:var(--muted)">Ringkasan ${esc(schoolName())} (data contoh fiktif)</span>
     <span class="spacer"></span>
     <button type="button" class="btn btn-outline" data-export="siswa">CSV Siswa</button>
-    <button type="button" class="btn btn-outline" data-export="guru">CSV Guru</button>
+    <button type="button" class="btn btn-outline" data-export="guru">CSV ${isBimbel() ? "Tutor" : "Guru"}</button>
     <button type="button" class="btn btn-outline" data-export="nilai">CSV Nilai</button>
     <button type="button" class="btn btn-outline" data-export="keuangan">CSV Keuangan</button></div>
   <section class="grid two-col">
-    <div class="card"><h3>Kehadiran per Rombel</h3><p class="sub">Persentase hadir dari seluruh hari tercatat</p>
+    <div class="card"><h3>Kehadiran per ${classLabel()}</h3><p class="sub">Persentase hadir dari seluruh hari tercatat</p>
       ${barChart(attByRombel, (v) => v + "%")}</div>
-    <div class="card"><h3>Rata-rata Nilai per Mata Pelajaran</h3><p class="sub">Seluruh siswa aktif · KKM ${KKM}</p>
+    <div class="card"><h3>Rata-rata Nilai per ${subjectLabel()}</h3><p class="sub">Seluruh siswa aktif · ${isBimbel() ? "target" : "KKM"} ${KKM}</p>
       ${barChart(avgByMapel, (v) => String(v))}</div>
   </section>
-  <section class="card" style="margin-top:18px"><h3>Ringkasan Keuangan — ${isNegeri() ? "Dana BOS" : "SPP per Semester"}</h3>
-    <p class="sub">Mengikuti mode sekolah yang aktif (${isNegeri() ? "Negeri" : "Swasta"})</p>${financeSummary}</section>
+  <section class="card" style="margin-top:18px"><h3>Ringkasan Keuangan — ${isNegeri() ? "Dana BOS" : isSwasta() ? "SPP per Semester" : "SPP Bulanan"}</h3>
+    <p class="sub">Mengikuti mode lembaga yang aktif (${modeName()})</p>${financeSummary}</section>
   <section class="card" style="margin-top:18px"><h3>Siswa dengan Rata-rata Nilai Tertinggi</h3>
-    <p class="sub">Seluruh rombel</p>
+    <p class="sub">Seluruh ${classLabelLower()}</p>
     <div class="list">${top.map((s, i) => `<div class="list-item">
       <span class="rank-badge">${i + 1}</span>
       <div class="grow"><div class="title">${esc(s.name)}</div>
-      <div class="meta">Rombel ${esc(rombelById(s.rombelId)?.name || "-")} · NISN ${esc(s.nisn)}</div></div>
+      <div class="meta">${isBimbel() ? "" : "Rombel "}${esc(className(rombelById(s.rombelId)))} · ${isBimbel() ? "ID" : "NISN"} ${esc(s.nisn)}</div></div>
       <strong style="font-family:'Space Grotesk',sans-serif;font-size:18px;color:var(--navy)">${studentAvg(s.id)}</strong>
     </div>`).join("")}</div></section>
   <section class="card" style="margin-top:18px"><h3>Ekspor Data</h3>
-    <p style="margin:0;color:var(--muted)">Seluruh data dapat diekspor ke CSV (siswa, guru &amp; tendik, nilai, keuangan).
-    Format ekspor siap disesuaikan untuk kebutuhan <strong>Dapodik</strong> dan pelaporan dinas/yayasan pada implementasi produksi —
-    demo ini <strong>tidak</strong> terhubung langsung (live) ke Dapodik.</p></section>`;
+    <p style="margin:0;color:var(--muted)">Seluruh data dapat diekspor ke CSV (siswa, ${isBimbel() ? "tutor &amp; staf" : "guru &amp; tendik"}, nilai, keuangan).
+    ${isBimbel() ? "Format ekspor siap disesuaikan untuk kebutuhan administrasi dan pelaporan bimbel pada implementasi produksi."
+      : "Format ekspor siap disesuaikan untuk kebutuhan <strong>Dapodik</strong> dan pelaporan dinas/yayasan pada implementasi produksi — demo ini <strong>tidak</strong> terhubung langsung (live) ke Dapodik."}</p></section>`;
 }
 
 /* ---------- Modal / drawer ---------- */
@@ -2026,17 +2252,30 @@ function confirmDialog(title, message, confirmLabel, onConfirm) {
   $("#confirmYes").addEventListener("click", () => { closeModal(); onConfirm(); });
 }
 
-/* ---------- Mode Negeri / Swasta ---------- */
+/* ---------- Mode Negeri / Swasta / Bimbel ---------- */
+const NAV_LABELS = {
+  negeri: { guru: "Guru & Tendik", rombel: "Rombel & Mapel", jadwal: "Jadwal Pelajaran", nilai: "Nilai & Rapor", ppdb: "PPDB" },
+  swasta: { guru: "Guru & Tendik", rombel: "Rombel & Mapel", jadwal: "Jadwal Pelajaran", nilai: "Nilai & Rapor", ppdb: "PPDB" },
+  bimbel: { guru: "Tutor & Staf", rombel: "Kelas Program", jadwal: "Jadwal Kelas", nilai: "Hasil Belajar", ppdb: "Pendaftaran Siswa Baru" },
+};
 function applyModeUI() {
   $("#schoolName").textContent = schoolName();
-  const negeri = isNegeri();
-  $("#modeNegeri").classList.toggle("active", negeri);
-  $("#modeSwasta").classList.toggle("active", !negeri);
-  $("#modeNegeri").setAttribute("aria-pressed", String(negeri));
-  $("#modeSwasta").setAttribute("aria-pressed", String(!negeri));
-  $("#modeNote").textContent = negeri
+  $("#institutionLabel").textContent = isBimbel() ? "Bimbel (fiktif)" : "Sekolah (fiktif)";
+  $("#brandSubtitle").textContent = isBimbel() ? "Sistem Manajemen Bimbel" : "Sistem Manajemen Sekolah";
+  $("#userRole").textContent = headLabel();
+  [["negeri", "#modeNegeri"], ["swasta", "#modeSwasta"], ["bimbel", "#modeBimbel"]].forEach(([mode, sel]) => {
+    $(sel).classList.toggle("active", state.mode === mode);
+    $(sel).setAttribute("aria-pressed", String(state.mode === mode));
+  });
+  $("#modeNote").textContent = isNegeri()
     ? "Mode Negeri: keuangan Dana BOS, PPDB jalur zonasi/prestasi/afirmasi."
-    : "Mode Swasta: keuangan SPP siswa, PPDB gelombang + biaya pendaftaran.";
+    : isSwasta() ? "Mode Swasta: keuangan SPP per semester, PPDB gelombang + biaya pendaftaran."
+    : "Mode Bimbel: SPP bulanan per program, pendaftaran siswa baru, laporan hasil belajar.";
+  const labels = NAV_LABELS[state.mode] || NAV_LABELS.negeri;
+  $$("#mainNav a").forEach((a) => {
+    const label = labels[a.dataset.route];
+    if (label && a.childNodes.length > 1) a.childNodes[1].textContent = label;
+  });
   document.title = "REI EduManage — " + schoolName() + " (Demo)";
 }
 function setMode(mode) {
@@ -2044,24 +2283,35 @@ function setMode(mode) {
   state.mode = mode;
   ppdbFilter = { status: "", jalur: "" };
   teacherFilter.status = "";
-  logActivity("Mode sekolah diganti ke " + (mode === "negeri" ? "Negeri" : "Swasta"));
+  logActivity("Mode lembaga diganti ke " + modeName());
   saveState(); applyModeUI(); render();
-  toast("Mode " + (mode === "negeri" ? "Negeri — Dana BOS & jalur PPDB" : "Swasta — SPP & gelombang PPDB"));
+  toast("Mode " + (mode === "negeri" ? "Negeri — Dana BOS & jalur PPDB"
+    : mode === "swasta" ? "Swasta — SPP semester & gelombang PPDB"
+    : "Bimbel — SPP bulanan per program & pendaftaran siswa baru"));
 }
 
 /* ---------- Router & bindings ---------- */
 const ROUTES = {
-  dashboard: { title: "Dashboard", sub: () => "Ringkasan " + schoolName() + " untuk Kepala Sekolah", view: viewDashboard },
-  siswa: { title: "Data Siswa", sub: () => "Siswa, NISN, rombel & orang tua/wali", view: viewSiswa },
-  guru: { title: "Guru & Tenaga Kependidikan", sub: () => "Jabatan, mapel & status kepegawaian", view: viewGuru },
-  rombel: { title: "Rombel & Mata Pelajaran", sub: () => "Rombongan belajar, wali kelas & guru pengampu", view: viewRombel },
-  jadwal: { title: "Jadwal Pelajaran", sub: () => "Senin–Jumat, jam ke-1 s.d. ke-8 per rombel", view: viewJadwal },
-  absensi: { title: "Absensi", sub: () => "Kehadiran siswa per rombel & kehadiran guru", view: viewAbsensi },
-  nilai: { title: "Nilai & Rapor", sub: () => "Input nilai, KKM, peringkat & rapor ringkas", view: viewNilai },
-  ppdb: { title: "PPDB", sub: () => isNegeri() ? "Penerimaan siswa baru — jalur zonasi/prestasi/afirmasi" : "Penerimaan siswa baru — gelombang & biaya pendaftaran", view: viewPPDB },
-  keuangan: { title: "Keuangan", sub: () => (isNegeri() ? "Dana BOS" : "SPP per semester") + " · penggajian guru · laba/rugi", view: viewKeuangan },
-  inventaris: { title: "Inventaris & Sarpras", sub: () => "Aset sekolah dan kondisinya", view: viewInventaris },
-  pengumuman: { title: "Pengumuman", sub: () => "Informasi untuk warga sekolah", view: viewPengumuman },
+  dashboard: { title: "Dashboard", sub: () => "Ringkasan " + schoolName() + " untuk " + headLabel(), view: viewDashboard },
+  siswa: { title: "Data Siswa", sub: () => "Siswa, " + (isBimbel() ? "kelas program" : "NISN, rombel") + " & orang tua/wali", view: viewSiswa },
+  guru: { title: () => isBimbel() ? "Tutor & Staf" : "Guru & Tenaga Kependidikan",
+    sub: () => isBimbel() ? "Jabatan, materi & status tutor/staf" : "Jabatan, mapel & status kepegawaian", view: viewGuru },
+  rombel: { title: () => isBimbel() ? "Kelas Program & Materi" : "Rombel & Mata Pelajaran",
+    sub: () => isBimbel() ? "Kelas program, mentor kelas & tutor pengampu" : "Rombongan belajar, wali kelas & guru pengampu", view: viewRombel },
+  jadwal: { title: () => isBimbel() ? "Jadwal Kelas" : "Jadwal Pelajaran",
+    sub: () => "Senin–Jumat, jam ke-1 s.d. ke-8 per " + classLabelLower(), view: viewJadwal },
+  absensi: { title: "Absensi", sub: () => "Kehadiran siswa per " + classLabelLower() + " & kehadiran " + (isBimbel() ? "tutor" : "guru"), view: viewAbsensi },
+  nilai: { title: () => isBimbel() ? "Hasil Belajar" : "Nilai & Rapor",
+    sub: () => isBimbel() ? "Input nilai oleh tutor, rangkuman & catatan tutor" : "Input nilai, KKM, peringkat & rapor ringkas", view: viewNilai },
+  ppdb: { title: () => admissionsLabel(),
+    sub: () => isNegeri() ? "Penerimaan siswa baru — jalur zonasi/prestasi/afirmasi"
+      : isSwasta() ? "Penerimaan siswa baru — gelombang & biaya pendaftaran"
+      : "Gelombang, promo & biaya pendaftaran siswa baru", view: viewPPDB },
+  keuangan: { title: "Keuangan",
+    sub: () => (isNegeri() ? "Dana BOS" : isSwasta() ? "SPP per semester" : "SPP bulanan per program") +
+      " · penggajian " + (isBimbel() ? "tutor & staf" : "guru") + " · laba/rugi", view: viewKeuangan },
+  inventaris: { title: "Inventaris & Sarpras", sub: () => "Aset " + (isBimbel() ? "bimbel" : "sekolah") + " dan kondisinya", view: viewInventaris },
+  pengumuman: { title: "Pengumuman", sub: () => isBimbel() ? "Informasi untuk siswa & orang tua" : "Informasi untuk warga sekolah", view: viewPengumuman },
   laporan: { title: "Laporan", sub: () => "Kehadiran, nilai, keuangan & ekspor CSV", view: viewLaporan },
 };
 function currentRoute() {
@@ -2070,7 +2320,7 @@ function currentRoute() {
 }
 function render() {
   const route = currentRoute();
-  $("#pageTitle").textContent = ROUTES[route].title;
+  $("#pageTitle").textContent = typeof ROUTES[route].title === "function" ? ROUTES[route].title() : ROUTES[route].title;
   $("#pageSubtitle").textContent = ROUTES[route].sub();
   $$("#mainNav a").forEach((a) => {
     const active = a.dataset.route === route;
@@ -2099,6 +2349,7 @@ function bindView(route) {
       confirmDialog("Hapus Siswa", "Hapus data " + s.name + " beserta nilai dan riwayat pembayarannya dari demo ini?", "Hapus", () => {
         state.students = state.students.filter((x) => x.id !== s.id);
         state.spp = state.spp.filter((p) => p.studentId !== s.id);
+        if (state.sppBimbel) state.sppBimbel = state.sppBimbel.filter((p) => p.studentId !== s.id);
         delete state.grades[s.id];
         if (state.raporNotes) delete state.raporNotes[s.id];
         logActivity("Data siswa " + s.name + " dihapus");
@@ -2117,11 +2368,11 @@ function bindView(route) {
     $("#exportTeachersBtn").addEventListener("click", exportTeachersCSV);
     $$("[data-delete-teacher]").forEach((b) => b.addEventListener("click", () => {
       const t = teacherById(b.dataset.deleteTeacher);
-      confirmDialog("Hapus Guru/Tendik", "Hapus data " + t.name + " dari demo ini?", "Hapus", () => {
+      confirmDialog(isBimbel() ? "Hapus Tutor/Staf" : "Hapus Guru/Tendik", "Hapus data " + t.name + " dari demo ini?", "Hapus", () => {
         state.teachers = state.teachers.filter((x) => x.id !== t.id);
         if (state.payroll) state.payroll = state.payroll.filter((x) => x.teacherId !== t.id);
         logActivity("Data guru/tendik " + t.name + " dihapus");
-        saveState(); render(); toast("Guru/tendik dihapus");
+        saveState(); render(); toast((isBimbel() ? "Tutor/staf" : "Guru/tendik") + " dihapus");
       });
     }));
   }
@@ -2165,8 +2416,8 @@ function bindView(route) {
         render(); toast("Semua guru ditandai hadir — jangan lupa simpan");
       });
       $("#teacherAttSave").addEventListener("click", () => {
-        logActivity("Absensi guru " + fmtDate(teacherAttSel.date) + " disimpan");
-        saveState(); render(); toast("Absensi guru tersimpan");
+        logActivity("Absensi " + (isBimbel() ? "tutor" : "guru") + " " + fmtDate(teacherAttSel.date) + " disimpan");
+        saveState(); render(); toast("Absensi " + (isBimbel() ? "tutor" : "guru") + " tersimpan");
       });
     } else {
       $("#attRombel").addEventListener("change", (e) => { attSel.rombelId = e.target.value; render(); });
@@ -2185,7 +2436,7 @@ function bindView(route) {
         render(); toast("Semua siswa ditandai hadir — jangan lupa simpan");
       });
       $("#attSave").addEventListener("click", () => {
-        logActivity("Absensi rombel " + (rombelById(attSel.rombelId)?.name || "") + " disimpan");
+        logActivity("Absensi " + classLabelLower() + " " + className(rombelById(attSel.rombelId)) + " disimpan");
         saveState(); render(); toast("Absensi tersimpan");
       });
     }
@@ -2207,9 +2458,9 @@ function bindView(route) {
       if (invalid) { toast(invalid + " nilai tidak valid (harus 0–100)"); return; }
       const mapel = subjectById(nilaiSel.mapelId);
       if (mapel && nilaiSel.teacherId) mapel.teacherId = nilaiSel.teacherId;
-      logActivity("Nilai " + (mapel?.name || "") + " rombel " +
-        (rombelById(nilaiSel.rombelId)?.name || "") + " diinput oleh " +
-        (teacherById(nilaiSel.teacherId)?.name || "guru pengampu"));
+      logActivity("Nilai " + (mapel?.name || "") + " " + classLabelLower() + " " +
+        className(rombelById(nilaiSel.rombelId)) + " diinput oleh " +
+        (teacherById(nilaiSel.teacherId)?.name || (isBimbel() ? "tutor pengampu" : "guru pengampu")));
       saveState(); render(); toast("Nilai tersimpan");
     });
     $$("[data-rapor-student]").forEach((b) => b.addEventListener("click", () => openRapor(studentById(b.dataset.raporStudent))));
@@ -2221,8 +2472,8 @@ function bindView(route) {
     $$("[data-ppdb-status]").forEach((sel) => sel.addEventListener("change", () => {
       const p = state.ppdb.find((x) => x.id === sel.dataset.ppdbStatus);
       p.status = sel.value;
-      logActivity("Status PPDB " + p.name + " → " + sel.value);
-      saveState(); render(); toast("Status PPDB diperbarui");
+      logActivity("Status pendaftaran " + p.name + " → " + sel.value);
+      saveState(); render(); toast("Status pendaftaran diperbarui");
     }));
   }
   if (route === "keuangan") {
@@ -2231,10 +2482,10 @@ function bindView(route) {
       $$("[data-pay-salary]").forEach((b) => b.addEventListener("click", () => {
         const g = teacherById(b.dataset.paySalary);
         const rec = payrollFor(g.id);
-        const c = isNegeri() ? rec.negeri : rec.swasta;
+        const c = rec[payrollModeKey()];
         c.status = "dibayar"; c.paidDate = "2025-12-01";
-        logActivity("Gaji Desember 2025 " + g.name + " dibayar");
-        saveState(); render(); toast("Gaji " + g.name + " tercatat dibayar");
+        logActivity((isBimbel() ? "Honor" : "Gaji") + " Desember 2025 " + g.name + " dibayar");
+        saveState(); render(); toast((isBimbel() ? "Honor " : "Gaji ") + g.name + " tercatat dibayar");
       }));
       $$("[data-slip-gaji]").forEach((b) => b.addEventListener("click", () => openSlipGaji(teacherById(b.dataset.slipGaji))));
       $$("[data-edit-salary]").forEach((b) => b.addEventListener("click", () => openSalaryForm(teacherById(b.dataset.editSalary))));
@@ -2243,6 +2494,16 @@ function bindView(route) {
       if (isNegeri()) {
         $("#bosJenisFilter").addEventListener("change", (e) => { bosFilter.jenis = e.target.value; render(); });
         $("#addBosBtn").addEventListener("click", openBosForm);
+      } else if (isBimbel()) {
+        $("#sppBimbelRombel").addEventListener("change", (e) => { sppBimbelFilter.rombelId = e.target.value; render(); });
+        $("#sppBimbelStatus").addEventListener("change", (e) => { sppBimbelFilter.status = e.target.value; render(); });
+        $("#addSppBtn").addEventListener("click", openSppForm);
+        $$("[data-spp-pay]").forEach((b) => b.addEventListener("click", () =>
+          openSppPayment(state.sppBimbel.find((x) => x.id === b.dataset.sppPay), false)));
+        $$("[data-spp-full]").forEach((b) => b.addEventListener("click", () =>
+          openSppPayment(state.sppBimbel.find((x) => x.id === b.dataset.sppFull), true)));
+        $$("[data-spp-history]").forEach((b) => b.addEventListener("click", () =>
+          openSppHistory(state.sppBimbel.find((x) => x.id === b.dataset.sppHistory))));
       } else {
         $("#sppRombel").addEventListener("change", (e) => { sppFilter.rombelId = e.target.value; render(); });
         $("#sppStatus").addEventListener("change", (e) => { sppFilter.status = e.target.value; render(); });
@@ -2300,6 +2561,7 @@ function init() {
   $("#todayLabel").textContent = dayName + ", " + fmtDate(dateKey(now));
   $("#modeNegeri").addEventListener("click", () => setMode("negeri"));
   $("#modeSwasta").addEventListener("click", () => setMode("swasta"));
+  $("#modeBimbel").addEventListener("click", () => setMode("bimbel"));
   $("#menuBtn").addEventListener("click", () => {
     const open = $("#sidebar").classList.toggle("open");
     $("#sidebarBackdrop").hidden = !open;
@@ -2320,7 +2582,7 @@ function init() {
       studentFilter = { q: "", rombelId: "", status: "" };
       teacherFilter = { q: "", status: "" };
       ppdbFilter = { status: "", jalur: "" };
-      bosFilter = { jenis: "" }; sppFilter = { status: "", rombelId: "" }; keuanganTab = "utama";
+      bosFilter = { jenis: "" }; sppFilter = { status: "", rombelId: "" }; sppBimbelFilter = { status: "", rombelId: "" }; keuanganTab = "utama";
       attSel = { rombelId: "", date: "" }; attTab = "siswa"; teacherAttSel = { date: "" }; jadwalSel = { rombelId: "" }; nilaiSel = { rombelId: "", mapelId: "", teacherId: "" };
       applyModeUI(); render(); toast("Data demo direset ke contoh awal");
     }));
