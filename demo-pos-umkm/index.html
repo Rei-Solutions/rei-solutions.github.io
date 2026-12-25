@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rei POS — Demo Aplikasi Kasir, Stok &amp; Laporan UMKM</title>
+<meta name="description" content="Demo interaktif Rei POS oleh REI SOLUTIONS: kasir, stok, piutang, pengeluaran, dan laporan laba/rugi untuk UMKM Indonesia. Data contoh fiktif, tersimpan hanya di browser Anda.">
+<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/styles.css?v=20261225a">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+    <div class="brand">
+      <img src="assets/img/logo-symbol.svg" alt="" width="40" height="40">
+      <div class="brand-text">
+        <strong>Rei POS</strong>
+        <span>Kasir · Stok · Laporan UMKM</span>
+      </div>
+    </div>
+    <div class="institution">
+      <span class="institution-label">Toko (fiktif)</span>
+      <strong>Toko Berkah Contoh</strong>
+      <span class="demo-badge">DEMO</span>
+      <span class="mode-note">Toko kelontong &amp; sembako contoh. Semua data fiktif untuk demonstrasi.</span>
+    </div>
+    <nav class="nav" id="mainNav" aria-label="Menu aplikasi">
+      <a href="#/dashboard" data-route="dashboard"><span class="nav-icon" aria-hidden="true">▦</span>Dashboard</a>
+      <a href="#/kasir" data-route="kasir"><span class="nav-icon" aria-hidden="true">▣</span>Kasir</a>
+      <a href="#/produk" data-route="produk"><span class="nav-icon" aria-hidden="true">▤</span>Produk &amp; Stok</a>
+      <a href="#/transaksi" data-route="transaksi"><span class="nav-icon" aria-hidden="true">≡</span>Transaksi</a>
+      <a href="#/piutang" data-route="piutang"><span class="nav-icon" aria-hidden="true">Rp</span>Piutang</a>
+      <a href="#/pengeluaran" data-route="pengeluaran"><span class="nav-icon" aria-hidden="true">➜</span>Pengeluaran</a>
+      <a href="#/laporan" data-route="laporan"><span class="nav-icon" aria-hidden="true">▥</span>Laporan</a>
+    </nav>
+    <div class="sidebar-footer">
+      <p>Produk demo oleh <strong>REI SOLUTIONS</strong><br>ENGINEERING THE FUTURE</p>
+      <button type="button" class="btn btn-ghost btn-block" id="resetBtn">Reset data demo</button>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Buka menu" aria-expanded="false">☰</button>
+      <div class="topbar-title">
+        <h1 id="pageTitle">Dashboard</h1>
+        <p id="pageSubtitle">Ringkasan toko hari ini</p>
+      </div>
+      <div class="topbar-actions">
+        <span class="today" id="todayLabel"></span>
+        <span class="avatar" aria-hidden="true">TB</span>
+        <div class="user-meta"><strong>Pemilik Toko</strong><span>Akun demo</span></div>
+      </div>
+    </header>
+
+    <div class="demo-banner" role="note">
+      <strong>DEMO</strong>
+      <span>Data contoh fiktif untuk demonstrasi ke UMKM — tersimpan hanya di browser Anda, tidak dikirim ke server mana pun. Tidak ada pembayaran nyata; QRIS hanya label metode bayar.</span>
+    </div>
+
+    <main class="view" id="view" tabindex="-1"></main>
+
+    <footer class="footer">
+      <span>Rei POS — Demo oleh REI SOLUTIONS</span>
+      <span>Data contoh fiktif · localStorage</span>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">Form</h2>
+      <button type="button" class="icon-btn" id="modalClose" aria-label="Tutup">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="assets/js/app.js?v=20261225a"></script>
+</body>
+</html>
