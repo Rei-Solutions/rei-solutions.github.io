@@ -1,5 +1,5 @@
 "use strict";
-/* CuanKu — demo kasir, stok & laporan untuk UMKM (REI SOLUTIONS).
+/* POS — demo kasir, stok & laporan untuk UMKM (REI SOLUTIONS).
    Data contoh fiktif, tersimpan hanya di localStorage browser pengunjung.
    Tidak ada backend, login, atau pembayaran nyata. */
 
@@ -638,7 +638,7 @@ function receiptHtml(trx) {
     <div class="rrow"><span>Kembalian</span><span>${rp(trx.change)}</span></div>` : ""}
     ${trx.method === "Piutang" ? `<div class="rrow"><span>Status</span><span>BELUM LUNAS (bon)</span></div>` : ""}
     <hr>
-    <div class="rfoot">Terima kasih sudah belanja!<br>Struk demo CuanKu by REI SOLUTIONS</div>
+    <div class="rfoot">Terima kasih sudah belanja!<br>Struk demo POS by REI SOLUTIONS</div>
   </div>
   <div class="struk-actions">
     <button type="button" class="btn btn-outline" id="printStrukBtn">Cetak Struk</button>
@@ -916,7 +916,7 @@ function bindTransaksi() {
       t.items.map((i) => i.name + " x" + i.qty).join(", "),
       t.subtotal, t.discount, t.total, t.method, t.status,
     ]));
-    downloadCSV("transaksi-cuanku.csv", rows);
+    downloadCSV("transaksi-pos.csv", rows);
     toast("CSV transaksi diunduh.");
   });
 }
@@ -1146,7 +1146,7 @@ function bindLaporan() {
       fmtMonth(r.month), r.penjualan, r.hpp, r.pengeluaran, r.labaKotor, r.labaBersih,
       r.margin.toLocaleString("id-ID", { maximumFractionDigits: 1 }),
     ]));
-    downloadCSV("laporan-laba-rugi-cuanku.csv", rows);
+    downloadCSV("laporan-laba-rugi-pos.csv", rows);
     toast("CSV laporan diunduh.");
   });
 }

@@ -1,5 +1,5 @@
 "use strict";
-/* SekolahKu — Demo Sistem Manajemen Sekolah & Bimbel oleh REI SOLUTIONS.
+/* EduManage — Demo Sistem Manajemen Sekolah & Bimbel oleh REI SOLUTIONS.
    Untuk sekolah negeri, sekolah swasta & bimbel (toggle mode). Seluruh data
    contoh fiktif, tersimpan hanya di localStorage browser pengunjung. */
 const STORAGE_KEY = "sekolahku-demo-v4";
@@ -2346,7 +2346,7 @@ function applyModeUI() {
     const label = labels[a.dataset.route];
     if (label && a.childNodes.length > 1) a.childNodes[1].textContent = label;
   });
-  document.title = "SekolahKu — " + schoolName() + " (Demo)";
+  document.title = "EduManage — " + schoolName() + " (Demo)";
 }
 function setMode(mode) {
   if (state.mode === mode) return;

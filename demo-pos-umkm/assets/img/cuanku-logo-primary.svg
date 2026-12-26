@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 96" role="img" aria-labelledby="title">
-  <title id="title">CuanKu — Kasir, Stok &amp; Laporan untuk UMKM</title>
+  <title id="title">POS — Kasir, Stok &amp; Laporan untuk UMKM</title>
   <g transform="translate(4,4) scale(0.9167)">
     <rect width="96" height="96" rx="18" fill="#101820"/>
   <!-- receipt -->
@@ -14,6 +14,6 @@
   <rect x="54" y="55" width="2.5" height="16" fill="#101820"/>
   <rect x="59" y="55" width="3.5" height="16" fill="#101820"/>
   </g>
-  <text x="112" y="47" font-family="Inter, Arial, sans-serif" font-size="33" font-weight="700" letter-spacing="-0.5"><tspan fill="#101820">Cuan</tspan><tspan fill="#2878FF">Ku</tspan></text>
+  <text x="112" y="47" font-family="Inter, Arial, sans-serif" font-size="33" font-weight="700" letter-spacing="-0.5"><tspan fill="#101820">P</tspan><tspan fill="#2878FF">OS</tspan></text>
   <text x="113" y="71" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="2.2" fill="#5A6B7C">KASIR, STOK &amp; LAPORAN UNTUK UMKM</text>
 </svg>

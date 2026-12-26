@@ -1,4 +1,4 @@
-# SekolahKu — Demo Sistem Manajemen Sekolah & Bimbel
+# EduManage — Demo Sistem Manajemen Sekolah & Bimbel
 
 Demo interaktif **Sistem Manajemen Sekolah & Bimbel** oleh **REI SOLUTIONS**
 (ENGINEERING THE FUTURE), dirancang untuk ditawarkan ke tiga segmen di
